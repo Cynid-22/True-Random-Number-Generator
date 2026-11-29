@@ -6,6 +6,8 @@
 #include "../widgets.h"
 #include "imgui.h"
 #include <algorithm>
+#include <array>
+#include <numeric>
 #include <string>
 
 static constexpr float CHARACTER_MINIMUM_SLIDER_MIN_WIDTH = 110.0f;
@@ -231,6 +233,19 @@ static void RenderWordListTooltip(const WordLists::WordList &wordList) {
   ImGui::EndTooltip();
 }
 
+static std::array<int, WORD_LIST_COUNT> WordListIdsByWordCount() {
+  std::array<int, WORD_LIST_COUNT> wordListIds{};
+  std::iota(wordListIds.begin(), wordListIds.end(), 0);
+  std::stable_sort(wordListIds.begin(), wordListIds.end(), [](int left, int right) {
+    const WordLists::WordList &leftList = WordLists::Get(left);
+    const WordLists::WordList &rightList = WordLists::Get(right);
+    if (leftList.IsUsable() != rightList.IsUsable())
+      return leftList.IsUsable();
+    return leftList.words.size() < rightList.words.size();
+  });
+  return wordListIds;
+}
+
 static bool RenderWordListSelector() {
   bool changed = false;
   const WordLists::WordList &selectedList = SelectedWordList();
@@ -245,7 +260,7 @@ static bool RenderWordListSelector() {
 
   const std::string preview = WordListLabel(selectedList);
   if (ImGui::BeginCombo("##WordList", preview.c_str())) {
-    for (int wordListId = 0; wordListId < WORD_LIST_COUNT; wordListId++) {
+    for (const int wordListId : WordListIdsByWordCount()) {
       const WordLists::WordList &wordList = WordLists::Get(wordListId);
       const bool selected = (&wordList == &selectedList);
       const ImGuiSelectableFlags flags =
