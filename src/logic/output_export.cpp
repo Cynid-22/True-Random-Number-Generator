@@ -1,4 +1,5 @@
 #include "output_export.h"
+#include "formats/character_minimums.h"
 #include "formats/list_formats.h"
 #include "formats/raw_data_format.h"
 #include "list_input.h"
@@ -82,6 +83,19 @@ static const char *OneTimePadInputName(int inputMode) {
     return "Message Length";
   default:
     return "File Input";
+  }
+}
+
+static void AddCharacterMinimumSettings(std::vector<OutputSetting> &settings) {
+  static const char *const MINIMUM_SETTING_NAMES[CHARACTER_CATEGORY_COUNT] = {
+      "minimumNumbers", "minimumUppercase", "minimumLowercase", "minimumSpecial"};
+  const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
+  if (!CSPRNG::HasCharacterMinimums(rules))
+    return;
+  for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
+    if (rules.included[category])
+      settings.push_back(NumberSetting(MINIMUM_SETTING_NAMES[category],
+                                       CSPRNG::EffectiveMinimum(rules, category)));
   }
 }
 
@@ -175,6 +189,7 @@ std::vector<OutputSetting> CaptureOutputSettings() {
     settings.push_back(BooleanSetting("uppercase", g_state.includeUppercase));
     settings.push_back(BooleanSetting("lowercase", g_state.includeLowercase));
     settings.push_back(BooleanSetting("special", g_state.includeSpecial));
+    AddCharacterMinimumSettings(settings);
     break;
   case FORMAT_RAW_DATA:
     AddRawDataSettings(settings);

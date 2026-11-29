@@ -153,6 +153,10 @@ TEST(RandomByteCountIncludesRejectedDraws) {
     characters.outputFormat = FORMAT_RANDOM_CHARACTERS;
     characters.randomCharactersLength = 100;
     CHECK_EQ(CSPRNG::RandomByteCount(characters), size_t(400));
+    characters.randomCharactersMinimums = {1, 1, 1, 0};
+    CHECK_EQ(CSPRNG::RandomByteCount(characters), size_t(300));
+    characters.randomCharactersMinimums = {0, 0, 0, 5};
+    CHECK_EQ(CSPRNG::RandomByteCount(characters), size_t(400));
 
     CHECK_EQ(CSPRNG::RandomByteCount(RawDataSettings(RESERVE_COVERED_RAW_BITS, RAW_DATA_UNIT_BITS)),
              size_t(32));

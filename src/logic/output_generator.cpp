@@ -5,6 +5,7 @@
 #include "../platform/unicode_path.h"
 #include "csprng.h"
 #include "formats/cancellation.h"
+#include "formats/character_minimums.h"
 #include "formats/number_formats.h"
 #include "formats/one_time_pad_format.h"
 #include "formats/raw_data_format.h"
@@ -18,6 +19,7 @@
 #include <cstring>
 #include <new>
 #include <numeric>
+#include <optional>
 #include <windows.h>
 
 namespace CSPRNG {
@@ -79,9 +81,13 @@ static size_t CalculateBytesPerItem(const OutputSettings &settings, int format) 
   case FORMAT_INTEGER:
     bytesPerItem = 8;
     break;
-  case FORMAT_RANDOM_CHARACTERS:
-    bytesPerItem = static_cast<size_t>(settings.randomCharactersLength) * 4;
+  case FORMAT_RANDOM_CHARACTERS: {
+    const CharacterRules rules = CharacterRulesOf(settings);
+    bytesPerItem = HasCharacterMinimums(rules)
+                       ? CharacterMinimumsBytesPerItem(rules)
+                       : static_cast<size_t>(settings.randomCharactersLength) * 4;
     break;
+  }
   case FORMAT_RAW_DATA:
     bytesPerItem = static_cast<size_t>(
         GetRawDataLayout(settings.rawDataEncoding,
@@ -242,6 +248,18 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
           ? std::string(settings.passphraseSeparator.data())
           : std::string();
 
+  std::optional<CharacterMinimumsSampler> minimumsSampler;
+  if (format == FORMAT_RANDOM_CHARACTERS) {
+    const CharacterRules rules = CharacterRulesOf(settings);
+    const std::string rulesError = CharacterRulesError(rules);
+    if (!rulesError.empty()) {
+      result.errorMessage = rulesError;
+      return false;
+    }
+    if (HasCharacterMinimums(rules))
+      minimumsSampler.emplace(rules);
+  }
+
   UUIDv7State uuidV7State;
   UUIDv7Options uuidV7Options;
   uuidV7Options.ordering = settings.uuidV7Ordering;
@@ -285,13 +303,32 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
       break;
     }
 
-    case FORMAT_RANDOM_CHARACTERS:
-      item = GenerateRandomCharacters(itemBytes, settings.randomCharactersLength,
-                                      settings.includeNumbers,
-                                      settings.includeUppercase,
-                                      settings.includeLowercase,
-                                      settings.includeSpecial, itemBinary);
+    case FORMAT_RANDOM_CHARACTERS: {
+      if (!minimumsSampler) {
+        item = GenerateRandomCharacters(itemBytes, settings.randomCharactersLength,
+                                        settings.includeNumbers,
+                                        settings.includeUppercase,
+                                        settings.includeLowercase,
+                                        settings.includeSpecial, itemBinary);
+        break;
+      }
+      bool allDrawsRejected = false;
+      item = minimumsSampler->Generate(itemBytes, allDrawsRejected, itemBinary);
+      for (unsigned retry = 1;
+           allDrawsRejected &&
+           retry <= AppConfig::RANDOM_CHARACTERS_MINIMUM_MAX_RETRIES;
+           retry++) {
+        Crypto::SecureClearVector(itemBytes);
+        itemBytes = GenerateRandomBytes(input, bytesPerItem, mode);
+        item = minimumsSampler->Generate(itemBytes, allDrawsRejected, itemBinary);
+      }
+      if (allDrawsRejected) {
+        result.errorMessage = "Random Characters: too many random draws were "
+                              "rejected. Please try again.";
+        return false;
+      }
       break;
+    }
 
     case FORMAT_RAW_DATA: {
       const int encoding = settings.rawDataEncoding;

@@ -17,6 +17,14 @@ inline bool IsListFormat(int format) {
     return format == FORMAT_LIST_PICK || format == FORMAT_LIST_SHUFFLE;
 }
 
+enum CharacterCategory : int {
+    CHARACTER_NUMBERS = 0,
+    CHARACTER_UPPERCASE = 1,
+    CHARACTER_LOWERCASE = 2,
+    CHARACTER_SPECIAL = 3,
+    CHARACTER_CATEGORY_COUNT = 4
+};
+
 enum RawDataUnit : int {
     RAW_DATA_UNIT_BITS = 0,
     RAW_DATA_UNIT_BYTES = 1

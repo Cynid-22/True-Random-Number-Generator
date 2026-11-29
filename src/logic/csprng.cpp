@@ -1,6 +1,7 @@
 #include "csprng.h"
 #include "../crypto/secure_mem.h"
 #include "formats/cancellation.h"
+#include "formats/character_minimums.h"
 #include "../platform/os_random.h"
 #include <algorithm>
 #include <chrono>
@@ -69,9 +70,16 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
   case FORMAT_INTEGER:
     info << "I:" << settings.integerMin << ":" << settings.integerMax;
     break;
-  case FORMAT_RANDOM_CHARACTERS:
+  case FORMAT_RANDOM_CHARACTERS: {
     info << "C:" << settings.randomCharactersLength;
+    const CharacterRules rules = CharacterRulesOf(settings);
+    if (HasCharacterMinimums(rules)) {
+      info << "M:";
+      for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++)
+        info << (category > 0 ? "," : "") << EffectiveMinimum(rules, category);
+    }
     break;
+  }
   case FORMAT_RAW_DATA:
     info << "U:" << settings.rawDataUnit << "A:" << settings.rawDataAmount
          << "E:" << settings.rawDataEncoding;

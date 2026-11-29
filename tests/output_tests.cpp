@@ -142,6 +142,7 @@ void ResetOutputSettingsInAppState() {
     g_state.includeUppercase = true;
     g_state.includeLowercase = true;
     g_state.includeSpecial = false;
+    g_state.randomCharactersMinimums = {};
     g_state.oneTimePadInputMode = ONE_TIME_PAD_TEXT_INPUT;
     g_state.oneTimePadMessageLength = 16;
     SetBuffer(g_state.listText, "");
@@ -265,6 +266,42 @@ TEST(RandomCharactersUseOnlyTheTickedSets) {
     const std::string text = TextBeforeNull(mixed.output);
     CHECK_EQ(text.size(), size_t(50));
     CHECK(text.find_first_not_of(allowed) == std::string::npos);
+}
+
+TEST(RandomCharactersMeetTheMinimums) {
+    FeedFullMicrophoneStartup();
+    OutputSettings settings;
+    settings.outputFormat = FORMAT_RANDOM_CHARACTERS;
+    settings.randomCharactersLength = 12;
+    settings.outputQuantity = 50;
+    settings.includeNumbers = true;
+    settings.includeUppercase = true;
+    settings.includeLowercase = true;
+    settings.includeSpecial = true;
+    settings.randomCharactersMinimums = {3, 3, 3, 3};
+
+    const GenerationResult generated = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(generated.success);
+    const std::vector<std::string> lines = SplitAt(TextBeforeNull(generated.output), '\n');
+    CHECK_EQ(lines.size(), size_t(50));
+    for (const std::string& line : lines) {
+        CHECK_EQ(line.size(), size_t(12));
+        const auto countIn = [&line](const char* characters) {
+            return std::count_if(line.begin(), line.end(), [characters](char character) {
+                return strchr(characters, character) != nullptr;
+            });
+        };
+        CHECK_EQ(countIn("0123456789"), 3);
+        CHECK_EQ(countIn("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), 3);
+        CHECK_EQ(countIn("abcdefghijklmnopqrstuvwxyz"), 3);
+        CHECK_EQ(countIn("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"), 3);
+    }
+    CHECK_EQ(generated.binaryOutput.size(), size_t(50 * 12));
+
+    settings.randomCharactersMinimums = {5, 5, 5, 0};
+    const GenerationResult tooMany = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(!tooMany.success);
+    CHECK(!tooMany.errorMessage.empty());
 }
 
 TEST(PassphraseHasTheRequestedWordsAndNumbers) {

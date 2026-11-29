@@ -47,6 +47,7 @@ struct OutputSettings {
     bool includeUppercase = true;
     bool includeLowercase = true;
     bool includeSpecial = false;
+    std::array<int, CHARACTER_CATEGORY_COUNT> randomCharactersMinimums{};
     int rawDataAmount = 256;
     int rawDataUnit = RAW_DATA_UNIT_BITS;
     int rawDataEncoding = 0;

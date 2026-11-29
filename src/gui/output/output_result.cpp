@@ -1,4 +1,5 @@
 #include "../../core/app_state.h"
+#include "../../logic/formats/character_minimums.h"
 #include "../../logic/formats/one_time_pad_format.h"
 #include "../../logic/list_input.h"
 #include "../../logic/logic.h"
@@ -143,10 +144,12 @@ static const char *FindOneTimePadInputError() {
 }
 
 static std::string FindErrorPreventingGeneration(bool canUseTruePath) {
-  if (g_state.outputFormat == FORMAT_RANDOM_CHARACTERS &&
-      !g_state.includeNumbers && !g_state.includeUppercase &&
-      !g_state.includeLowercase && !g_state.includeSpecial)
-    return "Select at least one character set (0-9, A-Z, a-z or Special).";
+  if (g_state.outputFormat == FORMAT_RANDOM_CHARACTERS) {
+    const std::string rulesError =
+        CSPRNG::CharacterRulesError(CSPRNG::CharacterRulesOf(g_state));
+    if (!rulesError.empty())
+      return rulesError;
+  }
 
   if (g_state.outputFormat == FORMAT_PASSPHRASE) {
     const WordLists::WordList &wordList =

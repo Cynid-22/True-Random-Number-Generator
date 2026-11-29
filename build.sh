@@ -80,6 +80,7 @@ if ! g++ -std=c++17 -O2 -s -mwindows \
     src/logic/word_lists.cpp \
     src/logic/formats/number_formats.cpp \
     src/logic/formats/text_formats.cpp \
+    src/logic/formats/character_minimums.cpp \
     src/logic/formats/raw_data_format.cpp \
     src/logic/formats/uuid_formats.cpp \
     src/logic/formats/one_time_pad_format.cpp \

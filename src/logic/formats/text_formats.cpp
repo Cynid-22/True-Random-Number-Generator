@@ -1,6 +1,7 @@
 #include "text_formats.h"
 #include "../../../config/AppConfig.h"
 #include "cancellation.h"
+#include "character_minimums.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -18,13 +19,13 @@ std::vector<char> GenerateRandomCharacters(const std::vector<uint8_t> &randomByt
   binaryValue.clear();
   std::string characterSet;
   if (includeNumbers)
-    characterSet += "0123456789";
+    characterSet += CharacterCategoryCharacters(CHARACTER_NUMBERS);
   if (includeUppercase)
-    characterSet += "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    characterSet += CharacterCategoryCharacters(CHARACTER_UPPERCASE);
   if (includeLowercase)
-    characterSet += "abcdefghijklmnopqrstuvwxyz";
+    characterSet += CharacterCategoryCharacters(CHARACTER_LOWERCASE);
   if (includeSpecial)
-    characterSet += "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+    characterSet += CharacterCategoryCharacters(CHARACTER_SPECIAL);
 
   if (characterSet.empty() || randomBytes.empty() || length <= 0)
     return {};

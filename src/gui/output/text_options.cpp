@@ -1,11 +1,168 @@
 #include "format_options.h"
 #include "../../core/app_state.h"
+#include "../../logic/formats/character_minimums.h"
 #include "../../logic/formats/text_formats.h"
 #include "../../logic/word_lists.h"
 #include "../widgets.h"
 #include "imgui.h"
 #include <algorithm>
 #include <string>
+
+static constexpr float CHARACTER_MINIMUM_SLIDER_MIN_WIDTH = 110.0f;
+static constexpr float CHARACTER_MINIMUM_SLIDER_MAX_WIDTH = 230.0f;
+static constexpr int NO_CATEGORY = -1;
+static constexpr double STRENGTH_UNAVAILABLE = -1.0;
+
+static bool &IncludeFlag(int category) {
+  switch (category) {
+  case CHARACTER_NUMBERS:
+    return g_state.includeNumbers;
+  case CHARACTER_UPPERCASE:
+    return g_state.includeUppercase;
+  case CHARACTER_LOWERCASE:
+    return g_state.includeLowercase;
+  default:
+    return g_state.includeSpecial;
+  }
+}
+
+static int TickedMinimumTotal() {
+  int total = 0;
+  for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
+    if (IncludeFlag(category))
+      total += g_state.randomCharactersMinimums[category];
+  }
+  return total;
+}
+
+static bool FitMinimumsToLength(int draggedCategory) {
+  std::array<int, CHARACTER_CATEGORY_COUNT> &minimums =
+      g_state.randomCharactersMinimums;
+  const int sliderMaximum =
+      std::min(g_state.randomCharactersLength,
+               AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS);
+  bool changed = false;
+  for (int &minimum : minimums) {
+    const int clamped = std::clamp(minimum, 0, sliderMaximum);
+    changed |= clamped != minimum;
+    minimum = clamped;
+  }
+
+  int excess = TickedMinimumTotal() - g_state.randomCharactersLength;
+  while (excess > 0) {
+    int largestOther = NO_CATEGORY;
+    for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
+      if (category == draggedCategory || !IncludeFlag(category) ||
+          minimums[category] == 0)
+        continue;
+      if (largestOther == NO_CATEGORY ||
+          minimums[category] >= minimums[largestOther])
+        largestOther = category;
+    }
+    const int reduced = largestOther != NO_CATEGORY ? largestOther : draggedCategory;
+    if (reduced == NO_CATEGORY)
+      break;
+    const int step = largestOther != NO_CATEGORY ? 1 : excess;
+    minimums[reduced] -= step;
+    excess -= step;
+    changed = true;
+  }
+  return changed;
+}
+
+static bool RenderCharacterMinimums(bool lengthBeingEdited) {
+  static const char *const MINIMUM_SLIDER_LABELS[CHARACTER_CATEGORY_COUNT] = {
+      "0-9##MinimumNumbers", "A-Z##MinimumUppercase", "a-z##MinimumLowercase",
+      "Special##MinimumSpecial"};
+  const int sliderMaximum =
+      std::min(g_state.randomCharactersLength,
+               AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS);
+  int draggedCategory = NO_CATEGORY;
+
+  BeginOptionRow("At least:");
+  const ImGuiStyle &style = ImGui::GetStyle();
+  float labelsWidth = 0.0f;
+  for (const char *label : MINIMUM_SLIDER_LABELS)
+    labelsWidth += ImGui::CalcTextSize(label, nullptr, true).x +
+                   style.ItemInnerSpacing.x + style.ItemSpacing.x;
+  const float helpWidth = ImGui::CalcTextSize("(?)").x + style.ItemSpacing.x;
+  const float availableWidth = ImGui::GetContentRegionAvail().x - helpWidth;
+  int slidersPerLine = CHARACTER_CATEGORY_COUNT;
+  float sliderWidth = (availableWidth - labelsWidth) / CHARACTER_CATEGORY_COUNT;
+  if (sliderWidth < CHARACTER_MINIMUM_SLIDER_MIN_WIDTH) {
+    slidersPerLine = CHARACTER_CATEGORY_COUNT / 2;
+    sliderWidth = (availableWidth - labelsWidth / 2) / slidersPerLine;
+  }
+  sliderWidth = std::clamp(sliderWidth, CHARACTER_MINIMUM_SLIDER_MIN_WIDTH,
+                           CHARACTER_MINIMUM_SLIDER_MAX_WIDTH);
+
+  for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
+    if (category % slidersPerLine != 0)
+      ImGui::SameLine();
+    ImGui::BeginDisabled(!IncludeFlag(category));
+    ImGui::SetNextItemWidth(sliderWidth);
+    if (ImGui::SliderInt(MINIMUM_SLIDER_LABELS[category],
+                         &g_state.randomCharactersMinimums[category], 0,
+                         sliderMaximum, "%d", ImGuiSliderFlags_AlwaysClamp))
+      draggedCategory = category;
+    ImGui::EndDisabled();
+    if (category == CHARACTER_CATEGORY_COUNT - 1)
+      HelpMarker(
+          ("Each result has at least this many characters from each ticked "
+           "set.\nThe minimums add up to at most the length: raising one "
+           "lowers the largest of the others.\nEvery result that meets the "
+           "minimums is equally likely.\nMinimums work with lengths up to " +
+           std::to_string(AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS) +
+           " characters.")
+              .c_str());
+  }
+  const bool fitted = !lengthBeingEdited && FitMinimumsToLength(draggedCategory);
+  return draggedCategory != NO_CATEGORY || fitted;
+}
+
+static double CachedMinimumsBits(const CSPRNG::CharacterRules &rules) {
+  static CSPRNG::CharacterRules cachedRules;
+  static double cachedBits = STRENGTH_UNAVAILABLE;
+  static bool cached = false;
+  const bool sameRules = cached && rules.length == cachedRules.length &&
+                         rules.included == cachedRules.included &&
+                         rules.minimums == cachedRules.minimums;
+  if (!sameRules) {
+    try {
+      cachedBits = CSPRNG::CharacterMinimumsSampler(rules).Bits();
+    } catch (...) {
+      cachedBits = STRENGTH_UNAVAILABLE;
+    }
+    cachedRules = rules;
+    cached = true;
+  }
+  return cachedBits;
+}
+
+static void RenderCharacterMinimumsStrength() {
+  const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
+  if (!CSPRNG::HasCharacterMinimums(rules))
+    return;
+
+  ImGui::TableNextRow();
+  ImGui::TableSetColumnIndex(0);
+  ImGui::TableSetColumnIndex(1);
+  const std::string rulesError = CSPRNG::CharacterRulesError(rules);
+  if (!rulesError.empty()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, UiColor::Warning);
+    ImGui::TextWrapped("%s", rulesError.c_str());
+    ImGui::PopStyleColor();
+    return;
+  }
+  const double bits = CachedMinimumsBits(rules);
+  if (bits < 0.0)
+    return;
+  const double removedBits =
+      std::max(0.0, CSPRNG::UnrestrictedCharacterBits(rules) - bits);
+  ImGui::TextColored(UiColor::LabelText,
+                     "(%.1f bits of choices; the minimums remove %.2f bits)",
+                     bits, removedBits);
+}
 
 bool RenderRandomCharactersOptions() {
   bool changed = false;
@@ -15,6 +172,7 @@ bool RenderRandomCharactersOptions() {
   if (ImGui::InputInt("##CustomLen", &g_state.randomCharactersLength)) {
     changed = true;
   }
+  const bool lengthBeingEdited = ImGui::IsItemActive();
   g_state.randomCharactersLength = std::clamp(g_state.randomCharactersLength,
                                               AppConfig::RANDOM_CHARACTERS_MIN_LENGTH,
                                               AppConfig::RANDOM_CHARACTERS_MAX_LENGTH);
@@ -33,6 +191,10 @@ bool RenderRandomCharactersOptions() {
     changed = true;
   ImGui::SameLine();
   ImGui::TextDisabled("%s", "(!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~)");
+
+  if (RenderCharacterMinimums(lengthBeingEdited))
+    changed = true;
+  RenderCharacterMinimumsStrength();
 
   return changed;
 }
