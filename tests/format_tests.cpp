@@ -135,7 +135,8 @@ TEST(PassphraseNumbersGoIntoFreeSlots) {
 }
 
 TEST(WordListsLoadFromTheExe) {
-    const size_t expectedWordCounts[WORD_LIST_COUNT] = {123565, 7776, 8192, 2048};
+    const size_t expectedWordCounts[WORD_LIST_COUNT] = {123565, 7776, 2048,
+                                                         65536, 17576, 117435};
     for (int wordListId = 0; wordListId < WORD_LIST_COUNT; wordListId++) {
         const WordLists::WordList& list = WordLists::Get(wordListId);
         CHECK(list.IsUsable());
@@ -144,6 +145,8 @@ TEST(WordListsLoadFromTheExe) {
                         std::log2(static_cast<double>(expectedWordCounts[wordListId]))) < 1e-9);
     }
     CHECK(WordLists::Get(WORD_LIST_EFF_LARGE).noWordStartsAnother);
+    CHECK_EQ(WordLists::Get(WORD_LIST_CARDWARE).words.front(), std::string("abandon"));
+    CHECK_EQ(WordLists::Get(WORD_LIST_CARDWARE).words.back(), std::string("zoom"));
 }
 
 TEST(RawDataWholeByteEncodings) {

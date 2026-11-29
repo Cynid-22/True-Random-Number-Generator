@@ -16,7 +16,7 @@ namespace WordLists {
 struct WordListSource {
   const char *name;
   int resourceId;
-  bool linesStartWithDiceRoll;
+  bool linesStartWithCode;
   const char *usage;
   const char *warning;
 };
@@ -32,17 +32,27 @@ static const WordListSource WORD_LIST_SOURCES[] = {
      "words, and no word starts with another, so a passphrase can only be "
      "read one way.",
      nullptr},
-    {"Diceware 8k", IDR_WORDLIST_DICEWARE_8K, false,
-     "Diceware list sized for computer generation, with a whole number of "
-     "bits per word. Very short entries, many with digits or symbols "
-     "(a2, a&p, ain't, at&t): compact, but harder to remember.",
-     nullptr},
     {"BIP39 English", IDR_WORDLIST_BIP39_ENGLISH, false,
      "Bitcoin's BIP39 list: short common words, each identified by its first "
      "4 letters.",
      "Not a wallet recovery phrase: in BIP39 the last word carries checksum "
      "bits, which this generator doesn't add, so wallets will usually reject "
      "it."},
+    {"Niceware", IDR_WORDLIST_NICEWARE, false,
+     "Niceware list of 65,536 English words: exactly 16 bits per word, so "
+     "each word stands for 2 bytes. Lengths run from 1 to 28 letters, and "
+     "many words start with another.",
+     nullptr},
+    {"Cardware", IDR_WORDLIST_CARDWARE, true,
+     "Cardware list for passphrases made with playing cards: three cards, "
+     "each one of 26 (red or black, 2 to ace), pick one of 17,576 common "
+     "words of 3 to 15 letters.",
+     nullptr},
+    {"NSA RandPassGen", IDR_WORDLIST_NSA_RANDPASSGEN, false,
+     "The NSA RandPassGen list: a large English dictionary, close to "
+     "NordPass in bits per word, with many plurals and other word forms "
+     "(aardvark, aardvarks) and rare words, so harder to remember.",
+     nullptr},
 };
 static_assert(std::size(WORD_LIST_SOURCES) == WORD_LIST_COUNT);
 
@@ -60,16 +70,12 @@ static bool IsSpaceInLine(char character) {
   return character == ' ' || character == '\t' || character == '\r';
 }
 
-static bool IsDigit(char character) {
-  return character >= '0' && character <= '9';
-}
-
 static std::string LineError(size_t lineNumber, const char *problem) {
   return "line " + std::to_string(lineNumber) + " " + problem;
 }
 
 static std::string ParseWords(const char *text, size_t size,
-                              bool linesStartWithDiceRoll,
+                              bool linesStartWithCode,
                               std::vector<std::string> &words) {
   words.reserve(static_cast<size_t>(std::count(text, text + size, '\n')) + 1);
 
@@ -88,15 +94,15 @@ static std::string ParseWords(const char *text, size_t size,
     if (begin == end)
       continue;
 
-    if (linesStartWithDiceRoll) {
-      size_t rollEnd = begin;
-      while (rollEnd < end && IsDigit(text[rollEnd]))
-        rollEnd++;
-      size_t wordBegin = rollEnd;
+    if (linesStartWithCode) {
+      size_t codeEnd = begin;
+      while (codeEnd < end && !IsSpaceInLine(text[codeEnd]))
+        codeEnd++;
+      size_t wordBegin = codeEnd;
       while (wordBegin < end && IsSpaceInLine(text[wordBegin]))
         wordBegin++;
-      if (rollEnd == begin || wordBegin == rollEnd)
-        return LineError(lineNumber, "is not a dice roll followed by a word");
+      if (wordBegin == end)
+        return LineError(lineNumber, "is not a code followed by a word");
       begin = wordBegin;
     }
 
@@ -209,7 +215,7 @@ static void Load(WordList &list, const WordListSource &source) {
     if (!FindEmbeddedText(source.resourceId, text, size))
       problem = "it is missing from the program";
     else
-      problem = ParseWords(text, size, source.linesStartWithDiceRoll, list.words);
+      problem = ParseWords(text, size, source.linesStartWithCode, list.words);
     if (problem.empty())
       problem = MeasureWords(list);
   } catch (const std::bad_alloc &) {

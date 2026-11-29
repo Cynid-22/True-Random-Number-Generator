@@ -97,8 +97,10 @@ Pick a category, then a type within it:
   - Passphrase, from a word list of your choice (see [assets/Wordlist_specs.md](assets/Wordlist_specs.md)):
     - NordPass (default): 123,565 words, 16.91 bits/word
     - EFF Large: 7,776 words, 12.92 bits/word; no word starts with another
-    - Diceware 8k: 8,192 words, 13 bits/word; short entries with digits and symbols
     - BIP39 English: 2,048 words, 11 bits/word; not a wallet recovery phrase (no BIP39 checksum)
+    - Niceware: 65,536 words, 16 bits/word
+    - Cardware: 17,576 words, 14.10 bits/word; made for picking words with playing cards
+    - NSA RandPassGen: 117,435 words, 16.84 bits/word
     - Optional random digits at the start or end of words, up to two per word (e.g. `4word-word7-2word`)
 - **Identifiers**
   - UUID v4 (RFC 9562, Quantity, optional uppercase/no hyphens)
@@ -132,7 +134,7 @@ File > Export Output (Ctrl+S) saves the output in the format picked under "Save 
   - With numbering on, a `#` column comes first.
   - One-Time Pad: a `key` column and, for Text and File, a `ciphertext` column.
   - The settings and security mode are only in .json.
-  - Items that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading `'`, so a spreadsheet shows them as text instead of running them as formulas (CSV injection). This covers list items and generated text such as Random Characters, Base64 or Base85 Raw Data and Diceware 8k passphrases; only Integer items, which are plain numbers, keep a leading `-`. The .txt and .json exports keep every item unchanged.
+  - Items that start with `=`, `+`, `-`, `@`, a tab or a carriage return get a leading `'`, so a spreadsheet shows them as text instead of running them as formulas (CSV injection). This covers list items and generated text such as Random Characters and Base64 or Base85 Raw Data; only Integer items, which are plain numbers, keep a leading `-`. The .txt and .json exports keep every item unchanged.
   - Excel still changes some values when it opens a CSV: numbers longer than 15 digits lose digits and leading zeros are dropped. To keep them exact, import with Data > From Text/CSV and set the column type to Text.
 - **.json**: the type, its settings, the security mode and the generation time, then the items as an array of strings. One-Time Pad: `key` and, for Text and File, `ciphertext`. For the Lists types, the settings hold the number of items and the split options, never the items of the list box.
 
@@ -526,8 +528,10 @@ TRNG/
 ├── assets/
 │   ├── NordPass_wordlist.txt   # Passphrase word lists, embedded in the exe
 │   ├── eff_large_wordlist.txt
-│   ├── diceware8k.txt
 │   ├── BIP39-English.txt
+│   ├── niceware.txt
+│   ├── cardware.txt
+│   ├── nsa_randpassgen.txt
 │   ├── Wordlist_specs.md       # Word count, bits per word and use of each list
 │   └── fonts/                  # Monaspace Argon NF (output font, embedded in the exe)
 │                               # and its SIL Open Font License
@@ -562,5 +566,5 @@ MIT License. See [LICENSE](LICENSE).
 
 - [Dear ImGui](https://github.com/ocornut/imgui) by Omar Cornut and contributors, for the GUI framework
 - [Monaspace](https://github.com/githubnext/monaspace) by GitHub Next, for the output font
-- The [EFF](https://www.eff.org/dice), the Diceware 8k authors, the [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) authors and NordPass, for the passphrase word lists
+- The [EFF](https://www.eff.org/dice), the [BIP39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) authors, NordPass, the Niceware and Cardware authors and the NSA (RandPassGen), for the passphrase word lists
 - [NIST](https://csrc.nist.gov/projects/random-bit-generation) for the SP 800-90 series, the Randomness Beacon and the SP 800-90B and SP 800-22 test tools, and the authors of [PractRand](https://pracrand.sourceforge.net/) and [TestU01](https://simul.iro.umontreal.ca/testu01/tu01.html)

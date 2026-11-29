@@ -31,9 +31,11 @@ enum UuidV7Ordering : int {
 enum PassphraseWordList : int {
     WORD_LIST_NORDPASS = 0,
     WORD_LIST_EFF_LARGE = 1,
-    WORD_LIST_DICEWARE_8K = 2,
-    WORD_LIST_BIP39_ENGLISH = 3,
-    WORD_LIST_COUNT = 4
+    WORD_LIST_BIP39_ENGLISH = 2,
+    WORD_LIST_NICEWARE = 3,
+    WORD_LIST_CARDWARE = 4,
+    WORD_LIST_NSA_RANDPASSGEN = 5,
+    WORD_LIST_COUNT = 6
 };
 
 enum OneTimePadInput : int {
