@@ -93,7 +93,7 @@ Pick a category, then a type within it:
   - Base 10 (Decimal), Base 12 (Duodecimal), Base 36, Base 58 (Bitcoin), Base 62: uniformly random digits holding at least the requested bits
   - Letters default to the case each standard uses: uppercase for Hex, Base 32, Crockford Base 32 and Base 45. No standard defines a case for Base 12 or Base 36, so they default to lowercase. The Uppercase checkbox switches any of them.
 - **Text & Passwords**
-  - Random Characters (configurable character set, with an optional minimum count per ticked set for lengths up to 256; every result that meets the minimums is equally likely, and the bits shown are log2 of how many such results exist)
+  - Random Characters (configurable character set, with an optional minimum count per ticked set for lengths up to 512 (longer lengths turn the minimums off); every result that meets the minimums is equally likely, and the bits shown are log2 of how many such results exist)
   - Passphrase, from a word list of your choice (see [assets/Wordlist_specs.md](assets/Wordlist_specs.md)):
     - NordPass (default): 123,565 words, 16.91 bits/word
     - EFF Large: 7,776 words, 12.92 bits/word; no word starts with another

@@ -19,6 +19,7 @@ struct CharacterRules {
 
 const char *CharacterCategoryCharacters(int category);
 CharacterRules CharacterRulesOf(const OutputSettings &settings);
+bool CharacterMinimumsApplyToLength(int length);
 int EffectiveMinimum(const CharacterRules &rules, int category);
 bool HasCharacterMinimums(const CharacterRules &rules);
 std::string CharacterRulesError(const CharacterRules &rules);

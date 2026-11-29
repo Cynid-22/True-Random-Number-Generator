@@ -398,9 +398,13 @@ CharacterRules CharacterRulesOf(const OutputSettings &settings) {
   return rules;
 }
 
+bool CharacterMinimumsApplyToLength(int length) {
+  return length <= CharacterMinimumsInternal::MAX_LENGTH;
+}
+
 int EffectiveMinimum(const CharacterRules &rules, int category) {
   if (category < 0 || category >= CHARACTER_CATEGORY_COUNT ||
-      !rules.included[category])
+      !rules.included[category] || !CharacterMinimumsApplyToLength(rules.length))
     return 0;
   return rules.minimums[category];
 }
@@ -427,10 +431,6 @@ std::string CharacterRulesError(const CharacterRules &rules) {
   }
   if (rules.length < 1)
     return "The length must be at least 1.";
-  if (rules.length > CharacterMinimumsInternal::MAX_LENGTH)
-    return "Minimum counts work with lengths up to " +
-           std::to_string(CharacterMinimumsInternal::MAX_LENGTH) +
-           " characters.";
   if (minimumTotal > rules.length)
     return "The minimum counts add up to more than the length.";
   return "";

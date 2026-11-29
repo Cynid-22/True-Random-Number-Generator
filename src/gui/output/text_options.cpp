@@ -72,14 +72,17 @@ static bool FitMinimumsToLength(int draggedCategory) {
   return changed;
 }
 
-static bool RenderCharacterMinimums(bool lengthBeingEdited) {
+static bool RenderCharacterMinimums(bool lengthBeingEdited, bool &sliderBeingDragged) {
   static const char *const MINIMUM_SLIDER_LABELS[CHARACTER_CATEGORY_COUNT] = {
       "0-9##MinimumNumbers", "A-Z##MinimumUppercase", "a-z##MinimumLowercase",
       "Special##MinimumSpecial"};
   const int sliderMaximum =
       std::min(g_state.randomCharactersLength,
                AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS);
+  const bool minimumsApply =
+      CSPRNG::CharacterMinimumsApplyToLength(g_state.randomCharactersLength);
   int draggedCategory = NO_CATEGORY;
+  sliderBeingDragged = false;
 
   BeginOptionRow("At least:");
   const ImGuiStyle &style = ImGui::GetStyle();
@@ -101,12 +104,13 @@ static bool RenderCharacterMinimums(bool lengthBeingEdited) {
   for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
     if (category % slidersPerLine != 0)
       ImGui::SameLine();
-    ImGui::BeginDisabled(!IncludeFlag(category));
+    ImGui::BeginDisabled(!IncludeFlag(category) || !minimumsApply);
     ImGui::SetNextItemWidth(sliderWidth);
     if (ImGui::SliderInt(MINIMUM_SLIDER_LABELS[category],
                          &g_state.randomCharactersMinimums[category], 0,
                          sliderMaximum, "%d", ImGuiSliderFlags_AlwaysClamp))
       draggedCategory = category;
+    sliderBeingDragged |= ImGui::IsItemActive();
     ImGui::EndDisabled();
     if (category == CHARACTER_CATEGORY_COUNT - 1)
       HelpMarker(
@@ -115,40 +119,53 @@ static bool RenderCharacterMinimums(bool lengthBeingEdited) {
            "lowers the largest of the others.\nEvery result that meets the "
            "minimums is equally likely.\nMinimums work with lengths up to " +
            std::to_string(AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS) +
-           " characters.")
+           " characters; longer lengths turn them off.")
               .c_str());
   }
-  const bool fitted = !lengthBeingEdited && FitMinimumsToLength(draggedCategory);
+  const bool fitted =
+      minimumsApply && !lengthBeingEdited && FitMinimumsToLength(draggedCategory);
   return draggedCategory != NO_CATEGORY || fitted;
 }
 
-static double CachedMinimumsBits(const CSPRNG::CharacterRules &rules) {
+static double CachedMinimumsBits(const CSPRNG::CharacterRules &rules,
+                                 bool settingsBeingEdited, double &removedBits) {
   static CSPRNG::CharacterRules cachedRules;
   static double cachedBits = STRENGTH_UNAVAILABLE;
+  static double cachedRemovedBits = 0.0;
   static bool cached = false;
   const bool sameRules = cached && rules.length == cachedRules.length &&
                          rules.included == cachedRules.included &&
                          rules.minimums == cachedRules.minimums;
-  if (!sameRules) {
+  if (!sameRules && !settingsBeingEdited) {
     try {
       cachedBits = CSPRNG::CharacterMinimumsSampler(rules).Bits();
+      cachedRemovedBits =
+          std::max(0.0, CSPRNG::UnrestrictedCharacterBits(rules) - cachedBits);
     } catch (...) {
       cachedBits = STRENGTH_UNAVAILABLE;
     }
     cachedRules = rules;
     cached = true;
   }
+  removedBits = cachedRemovedBits;
   return cachedBits;
 }
 
-static void RenderCharacterMinimumsStrength() {
+static void RenderCharacterMinimumsStrength(bool settingsBeingEdited) {
   const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
-  if (!CSPRNG::HasCharacterMinimums(rules))
+  const bool minimumsApply = CSPRNG::CharacterMinimumsApplyToLength(rules.length);
+  if (minimumsApply && !CSPRNG::HasCharacterMinimums(rules))
     return;
 
   ImGui::TableNextRow();
   ImGui::TableSetColumnIndex(0);
   ImGui::TableSetColumnIndex(1);
+  if (!minimumsApply) {
+    ImGui::TextColored(UiColor::LabelText,
+                       "Minimums are off: they work with lengths up to %d.",
+                       AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS);
+    return;
+  }
   const std::string rulesError = CSPRNG::CharacterRulesError(rules);
   if (!rulesError.empty()) {
     ImGui::PushStyleColor(ImGuiCol_Text, UiColor::Warning);
@@ -156,11 +173,10 @@ static void RenderCharacterMinimumsStrength() {
     ImGui::PopStyleColor();
     return;
   }
-  const double bits = CachedMinimumsBits(rules);
+  double removedBits = 0.0;
+  const double bits = CachedMinimumsBits(rules, settingsBeingEdited, removedBits);
   if (bits < 0.0)
     return;
-  const double removedBits =
-      std::max(0.0, CSPRNG::UnrestrictedCharacterBits(rules) - bits);
   ImGui::TextColored(UiColor::LabelText,
                      "(%.1f bits of choices; the minimums remove %.2f bits)",
                      bits, removedBits);
@@ -194,9 +210,10 @@ bool RenderRandomCharactersOptions() {
   ImGui::SameLine();
   ImGui::TextDisabled("%s", "(!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~)");
 
-  if (RenderCharacterMinimums(lengthBeingEdited))
+  bool sliderBeingDragged = false;
+  if (RenderCharacterMinimums(lengthBeingEdited, sliderBeingDragged))
     changed = true;
-  RenderCharacterMinimumsStrength();
+  RenderCharacterMinimumsStrength(lengthBeingEdited || sliderBeingDragged);
 
   return changed;
 }

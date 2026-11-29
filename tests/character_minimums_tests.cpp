@@ -205,6 +205,19 @@ TEST(CharacterMinimumBitsMatchClosedForms) {
         64.0 * (std::log2(10.0) + 2.0 * std::log2(26.0) + std::log2(32.0));
     CHECK(std::fabs(CSPRNG::CharacterMinimumsSampler(fullySplit).Bits() - expectedBits) <
           BITS_TOLERANCE);
+
+    const CSPRNG::CharacterRules longestSplit =
+        Rules(512, {TICKED, TICKED, TICKED, TICKED}, {128, 128, 128, 128});
+    const double longestExpectedBits =
+        (std::lgamma(513.0) - 4.0 * std::lgamma(129.0)) / std::log(2.0) +
+        128.0 * (std::log2(10.0) + 2.0 * std::log2(26.0) + std::log2(32.0));
+    CHECK(std::fabs(CSPRNG::CharacterMinimumsSampler(longestSplit).Bits() -
+                    longestExpectedBits) < BITS_TOLERANCE);
+
+    const CSPRNG::CharacterRules longestOneOfTwo =
+        Rules(512, {TICKED, TICKED, TICKED, TICKED}, {1, 0, 0, 1});
+    CHECK(std::fabs(CSPRNG::CharacterMinimumsSampler(longestOneOfTwo).Bits() -
+                    InclusionExclusionBits(longestOneOfTwo)) < BITS_TOLERANCE);
 }
 
 TEST(CharacterMinimumsAreAlwaysMet) {
@@ -214,6 +227,8 @@ TEST(CharacterMinimumsAreAlwaysMet) {
         Rules(20, {TICKED, UNTICKED, TICKED, UNTICKED}, {5, 0, 0, 0}),
         Rules(256, {TICKED, TICKED, TICKED, TICKED}, {64, 64, 64, 64}),
         Rules(256, {TICKED, TICKED, TICKED, TICKED}, {1, 1, 1, 1}),
+        Rules(512, {TICKED, TICKED, TICKED, TICKED}, {128, 128, 128, 128}),
+        Rules(512, {TICKED, TICKED, TICKED, TICKED}, {0, 0, 0, 500}),
         Rules(1, {TICKED, TICKED, TICKED, TICKED}, {0, 0, 0, 1}),
     };
     Tests::SplitMix64 random(201);
@@ -291,10 +306,15 @@ TEST(CharacterMinimumRulesAreChecked) {
     CHECK(!CSPRNG::CharacterRulesError(overLength).empty());
     CHECK_THROWS(const CSPRNG::CharacterMinimumsSampler sampler(overLength));
     CHECK(CSPRNG::CharacterRulesError(Rules(4, {TICKED, TICKED, TICKED, TICKED}, {1, 1, 1, 1})).empty());
-    CHECK(!CSPRNG::CharacterRulesError(Rules(MAX_LENGTH + 1, {TICKED, TICKED, TICKED, TICKED}, {1, 0, 0, 0}))
-               .empty());
-    CHECK(CSPRNG::CharacterRulesError(Rules(MAX_LENGTH + 1, {TICKED, TICKED, TICKED, TICKED}, {0, 0, 0, 0}))
-              .empty());
+    CHECK(CSPRNG::CharacterMinimumsApplyToLength(MAX_LENGTH));
+    CHECK(!CSPRNG::CharacterMinimumsApplyToLength(MAX_LENGTH + 1));
+    CHECK(CSPRNG::HasCharacterMinimums(
+        Rules(MAX_LENGTH, {TICKED, TICKED, TICKED, TICKED}, {1, 0, 0, 0})));
+    const CSPRNG::CharacterRules pastLimit =
+        Rules(MAX_LENGTH + 1, {TICKED, TICKED, TICKED, TICKED}, {1, 0, 0, 0});
+    CHECK(!CSPRNG::HasCharacterMinimums(pastLimit));
+    CHECK_EQ(CSPRNG::EffectiveMinimum(pastLimit, CHARACTER_NUMBERS), 0);
+    CHECK(CSPRNG::CharacterRulesError(pastLimit).empty());
     CHECK(!CSPRNG::CharacterRulesError(Rules(4, {UNTICKED, UNTICKED, UNTICKED, UNTICKED}, {0, 0, 0, 0})).empty());
     CHECK(!CSPRNG::CharacterRulesError(Rules(4, {TICKED, TICKED, TICKED, TICKED}, {-1, 0, 0, 0})).empty());
 

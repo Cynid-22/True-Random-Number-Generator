@@ -302,6 +302,19 @@ TEST(RandomCharactersMeetTheMinimums) {
     const GenerationResult tooMany = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
     CHECK(!tooMany.success);
     CHECK(!tooMany.errorMessage.empty());
+
+    const int pastLimit = AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS + 1;
+    settings.randomCharactersLength = pastLimit;
+    settings.outputQuantity = 2;
+    settings.randomCharactersMinimums = {pastLimit, pastLimit, 0, 0};
+    const GenerationResult minimumsOff = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(minimumsOff.success);
+    const std::vector<std::string> longLines =
+        SplitAt(TextBeforeNull(minimumsOff.output), '\n');
+    CHECK_EQ(longLines.size(), size_t(2));
+    for (const std::string& line : longLines)
+        CHECK_EQ(line.size(), static_cast<size_t>(pastLimit));
+    CHECK_EQ(CSPRNG::RandomByteCount(settings), static_cast<size_t>(pastLimit) * 4 * 2);
 }
 
 TEST(PassphraseHasTheRequestedWordsAndNumbers) {
