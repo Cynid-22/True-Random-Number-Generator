@@ -16,6 +16,8 @@ std::vector<char> GenerateRandomCharacters(
 
 double PassphraseNumberBits(int wordCount, int numberCount);
 
+int FewestPassphraseNumbersForMostBits(int wordCount);
+
 std::vector<char> GeneratePassphrase(
     const std::vector<uint8_t> &randomBytes,
     int wordCount,

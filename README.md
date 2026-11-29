@@ -101,7 +101,7 @@ Pick a category, then a type within it:
     - Niceware: 65,536 words, 16 bits/word
     - Cardware: 17,576 words, 14.10 bits/word; made for picking words with playing cards
     - NSA RandPassGen: 117,435 words, 16.84 bits/word
-    - Optional random digits at the start or end of words, up to two per word (e.g. `4word-word7-2word`)
+    - Optional random digits at the start or end of words, up to two per word (e.g. `4word-word7-2word`); Max Entropy sets the digit count that gives the most bits for the word count (the lower count on a tie)
 - **Identifiers**
   - UUID v4 (RFC 9562, Quantity, optional uppercase/no hyphens)
   - UUID v7 (RFC 9562, timestamp-ordered, same options as v4, plus batch ordering: [Method 1](https://www.rfc-editor.org/rfc/rfc9562.html#section-6.2) dedicated counter with adjustable length, Method 2 monotonic random with adjustable increment, or fully random)

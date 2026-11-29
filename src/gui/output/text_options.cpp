@@ -409,13 +409,21 @@ bool RenderPassphraseOptions() {
   if (ImGui::InputInt("##NumberCount", &g_state.passphraseNumberCount)) {
     changed = true;
   }
+  ImGui::SameLine();
+  if (ImGui::Button("Max Entropy")) {
+    g_state.passphraseNumberCount =
+        CSPRNG::FewestPassphraseNumbersForMostBits(g_state.passphraseWordCount);
+    changed = true;
+  }
   g_state.passphraseNumberCount =
       std::clamp(g_state.passphraseNumberCount, 0,
                  g_state.passphraseWordCount *
                      AppConfig::PASSPHRASE_MAX_NUMBERS_PER_WORD);
   HelpMarker("Random digits (0-9) added at the start or end of random words,\n"
              "at most one before and one after each word, so up to twice\n"
-             "the word count. Example: 4word-word7-2word.");
+             "the word count. Example: 4word-word7-2word.\n"
+             "Max Entropy sets the number count that gives the most bits for\n"
+             "the word count; when two counts tie, it picks the lower one.");
 
   BeginOptionRow("Separator:");
   ImGui::SetNextItemWidth(150);

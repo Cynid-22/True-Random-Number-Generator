@@ -1,5 +1,6 @@
 #include "test_framework.h"
 #include "test_data.h"
+#include "../config/AppConfig.h"
 #include "../src/core/output_format.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
@@ -121,6 +122,37 @@ TEST(PassphraseRejectsBiasedDraws) {
     CHECK(binaryValue == (std::vector<uint8_t>{2, 0, 0, 0, 1, 0, 0, 0}));
     CHECK_THROWS(CSPRNG::GeneratePassphrase(bytes, 2, 5, "-", words, binaryValue));
     CHECK(std::fabs(CSPRNG::PassphraseNumberBits(1, 1) - (std::log2(10.0) + 1.0)) < 1e-9);
+}
+
+TEST(PassphraseMostBitsNumberCount) {
+    CHECK_EQ(CSPRNG::FewestPassphraseNumbersForMostBits(1), 2);
+    CHECK_EQ(CSPRNG::FewestPassphraseNumbersForMostBits(5), 9);
+    CHECK_EQ(CSPRNG::FewestPassphraseNumbersForMostBits(16), 29);
+    CHECK_EQ(CSPRNG::FewestPassphraseNumbersForMostBits(27), 49);
+    CHECK_EQ(CSPRNG::FewestPassphraseNumbersForMostBits(0), 0);
+    const long long DIGITS = 10;
+    const auto checkBestIsLowestPeak = [&](int wordCount) {
+        const int best = CSPRNG::FewestPassphraseNumbersForMostBits(wordCount);
+        const long long slots =
+            static_cast<long long>(wordCount) * AppConfig::PASSPHRASE_MAX_NUMBERS_PER_WORD;
+        CHECK(best >= 0 && best <= slots);
+        if (best > 0)
+            CHECK(DIGITS * (slots - best + 1) > best);
+        if (best < slots)
+            CHECK(DIGITS * (slots - best) <= best + 1);
+        if ((slots + 1) % (DIGITS + 1) == 0)
+            CHECK(DIGITS * (slots - best) == best + 1);
+    };
+    const int BRUTE_FORCE_MAX_WORDS = 300;
+    for (int wordCount = 1; wordCount <= BRUTE_FORCE_MAX_WORDS; wordCount++) {
+        checkBestIsLowestPeak(wordCount);
+        const int best = CSPRNG::FewestPassphraseNumbersForMostBits(wordCount);
+        const double bestBits = CSPRNG::PassphraseNumberBits(wordCount, best);
+        const int slots = wordCount * AppConfig::PASSPHRASE_MAX_NUMBERS_PER_WORD;
+        for (int numbers = 0; numbers <= slots; numbers++)
+            CHECK(CSPRNG::PassphraseNumberBits(wordCount, numbers) <= bestBits + 1e-6);
+    }
+    checkBestIsLowestPeak(AppConfig::PASSPHRASE_MAX_WORDS);
 }
 
 TEST(PassphraseNumbersGoIntoFreeSlots) {

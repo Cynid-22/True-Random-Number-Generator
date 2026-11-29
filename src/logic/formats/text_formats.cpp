@@ -113,6 +113,16 @@ double PassphraseNumberBits(int wordCount, int numberCount) {
   return numbers * std::log2(static_cast<double>(DIGIT_COUNT)) + slotChoiceBits;
 }
 
+int FewestPassphraseNumbersForMostBits(int wordCount) {
+  if (wordCount <= 0)
+    return 0;
+  const long long slotCount = static_cast<long long>(wordCount) *
+                              AppConfig::PASSPHRASE_MAX_NUMBERS_PER_WORD;
+  const long long digitCount = DIGIT_COUNT;
+  // largest x with C(s,x)*10^x > C(s,x-1)*10^(x-1), i.e. x < 10(s+1)/11
+  return static_cast<int>((digitCount * (slotCount + 1) - 1) / (digitCount + 1));
+}
+
 std::vector<char> GeneratePassphrase(const std::vector<uint8_t> &randomBytes,
                                      int wordCount, int numberCount,
                                      const std::string &separator,
