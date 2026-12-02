@@ -75,6 +75,7 @@ This application implements the following security measures:
 ### Release Integrity
 - The release build runs in a job that can only read the repository: every Action is pinned to a full commit SHA, the checkout keeps no token, MSYS2 is not upgraded or restored from a cache, and Dependabot proposes updates to the pins
 - The same job runs the regression tests (`build_tests.sh`) before it builds `TRNG.exe`; a failing test stops the release
+- Those tests check the words of every embedded word list against a fixed SHA-512, so a changed, added, removed or reordered word stops the release. TRNG does not check its own files at startup
 - The release build uses `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2` and the ASLR (high-entropy), DEP linker flags
 - Dear ImGui is vendored from its `v1.92.6` tag; the two local changes (System32-only DLL loading) are listed in [external/imgui/README-TRNG.md](external/imgui/README-TRNG.md)
 - The build job records the compiler, linker and resource compiler versions and every installed MSYS2 package in `TRNG-toolchain.txt`, so a change in the toolchain between releases is visible

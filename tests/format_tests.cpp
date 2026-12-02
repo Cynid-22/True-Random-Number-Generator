@@ -2,6 +2,7 @@
 #include "test_data.h"
 #include "../config/AppConfig.h"
 #include "../src/core/output_format.h"
+#include "../src/crypto/sha512.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
 #include "../src/logic/formats/raw_data_format.h"
@@ -179,6 +180,34 @@ TEST(WordListsLoadFromTheExe) {
     CHECK(WordLists::Get(WORD_LIST_EFF_LARGE).noWordStartsAnother);
     CHECK_EQ(WordLists::Get(WORD_LIST_CARDWARE).words.front(), std::string("abandon"));
     CHECK_EQ(WordLists::Get(WORD_LIST_CARDWARE).words.back(), std::string("zoom"));
+}
+
+TEST(WordListContentsMatchTheirSha512) {
+    const char* const expectedHashes[WORD_LIST_COUNT] = {
+        "ea883fa45d68deec0dce05c6e0684bbf35b19bc93d65b48e9ee6e06c096caadc"
+        "b3f241c2172d59acb1635f4285d244005538326478c5cc7a1c0ac7fc69212bdf",
+        "0e3ce97356f7af72e2432f7cb49deb849e545754758f16e2d708e5f31f027314"
+        "9105d6ab7fae2bb6bb7d82ae645278681bc159fbad925df87084e273a699a3f6",
+        "416c71ba30018ea292bb36cdc23c9329673485a8d8933266a9d9a7cc72153b8b"
+        "aed3d430f52eab4f5d3addf6583611b3777a50454599f1e42716f5f879621123",
+        "7083bd84feb51d524c8c0f01570b1cc4fc0d4c2c374255a3b1e7352230c9fdb3"
+        "84a8d5d281d7457d6d1edc10fc0cfb00454022e06404d41308f47f501bb40624",
+        "604a2563e295575fefb3efe2344f9894fe06e97a646a712a29991d0555e01c85"
+        "2618ebd3416bebd935c130af9f87f45fb616779e3c05e93e36ce361653108a29",
+        "c3e34fda88caa6762f741a22d80018b7b5fefe16172c757f49ba4a46e1d045c0"
+        "e1d724514be2270deff80b5f856b2bc504ab3c7f730d6bff1f2bc58e048957e4",
+    };
+    const uint8_t wordEnd = '\n';
+    for (int wordListId = 0; wordListId < WORD_LIST_COUNT; wordListId++) {
+        Crypto::SHA512::Hasher hasher;
+        for (const std::string& word : WordLists::Get(wordListId).words) {
+            hasher.Update(reinterpret_cast<const uint8_t*>(word.data()), word.size());
+            hasher.Update(&wordEnd, 1);
+        }
+        const Crypto::SHA512::Hash hash = hasher.Finish();
+        CHECK_EQ(Tests::BytesToHex(hash.data(), hash.size()),
+                 std::string(expectedHashes[wordListId]));
+    }
 }
 
 TEST(RawDataWholeByteEncodings) {
