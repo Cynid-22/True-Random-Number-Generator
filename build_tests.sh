@@ -29,6 +29,7 @@ g++ -std=c++17 -O2 \
     tests/generation_tests.cpp \
     tests/format_tests.cpp \
     tests/key_format_tests.cpp \
+    tests/game_format_tests.cpp \
     tests/character_minimums_tests.cpp \
     tests/export_tests.cpp \
     tests/list_tests.cpp \
@@ -49,6 +50,8 @@ g++ -std=c++17 -O2 \
     src/logic/formats/raw_data_format.cpp \
     src/logic/formats/uuid_formats.cpp \
     src/logic/formats/key_formats.cpp \
+    src/logic/formats/dice_formats.cpp \
+    src/logic/formats/card_formats.cpp \
     src/logic/formats/one_time_pad_format.cpp \
     src/logic/formats/list_formats.cpp \
     src/platform/unicode_path.cpp \

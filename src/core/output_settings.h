@@ -18,6 +18,10 @@ struct OutputSettings {
         listSeparator.assign(AppConfig::LIST_SEPARATOR_MAX_BYTES, '\0');
         listSeparator[0] = ',';
         listSeparator[1] = ' ';
+        diceNotation.assign(AppConfig::DICE_NOTATION_MAX_BYTES, '\0');
+        diceNotation[0] = '3';
+        diceNotation[1] = 'd';
+        diceNotation[2] = '6';
     }
 
     OutputSettings(const OutputSettings&) = default;
@@ -31,6 +35,7 @@ struct OutputSettings {
         Crypto::SecureClearVector(passphraseSeparator);
         Crypto::SecureClearVector(listText);
         Crypto::SecureClearVector(listSeparator);
+        Crypto::SecureClearVector(diceNotation);
     }
 
     int outputFormat = FORMAT_DECIMAL;
@@ -69,6 +74,20 @@ struct OutputSettings {
     std::array<int, KEY_KIND_COUNT> keyEncoding = {KEY_ENCODING_HEX, KEY_ENCODING_HEX, KEY_ENCODING_PEM};
     std::array<int, KEY_KIND_COUNT> keyCustomByteCount = {32, 12, 32};
     bool keyHexUppercase = false;
+
+    std::vector<char> diceNotation;
+    bool diceShowRolls = true;
+
+    int coinFlipsPerItem = 1;
+    int coinStyle = COIN_STYLE_WORDS;
+    bool coinShowTally = false;
+
+    int cardDeck = CARD_DECK_STANDARD;
+    int cardDeckCount = 1;
+    int cardHands = 1;
+    int cardsPerHand = 5;
+    bool cardSuitSymbols = true;
+    bool cardSortHands = false;
 
     int passphraseWordList = WORD_LIST_NORDPASS;
     int passphraseWordCount = 6;

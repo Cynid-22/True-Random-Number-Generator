@@ -1,7 +1,9 @@
 #include "csprng.h"
 #include "../crypto/secure_mem.h"
 #include "formats/cancellation.h"
+#include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/dice_formats.h"
 #include "formats/key_formats.h"
 #include "../platform/os_random.h"
 #include <algorithm>
@@ -108,6 +110,19 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
     info << "K:" << SelectedKeyAlgorithmIndex(settings) << "B:" << KeyByteCount(settings)
          << "E:" << SelectedKeyEncoding(settings);
     break;
+  case FORMAT_DICE:
+    info << "N:" << DiceNotationOf(settings) << "S:" << settings.diceShowRolls;
+    break;
+  case FORMAT_COIN_FLIP:
+    info << "F:" << CoinFlipCount(settings) << "S:" << settings.coinStyle
+         << "T:" << settings.coinShowTally;
+    break;
+  case FORMAT_DEAL_CARDS: {
+    const CardDeal deal = CardDealOf(settings);
+    info << "K:" << deal.deck << "x" << deal.deckCount << "H:" << deal.hands
+         << "C:" << deal.cardsPerHand << "S:" << deal.suitSymbols << "O:" << deal.sortHands;
+    break;
+  }
   }
   if (settings.outputFormat != FORMAT_ONE_TIME_PAD)
     info << "|Q:" << settings.outputQuantity;

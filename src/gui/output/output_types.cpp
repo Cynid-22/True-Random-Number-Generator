@@ -44,12 +44,19 @@ static const OutputType LIST_TYPES[] = {
     {"Shuffle List", FORMAT_LIST_SHUFFLE, -1},
 };
 
+static const OutputType GAME_TYPES[] = {
+    {"Dice Roll", FORMAT_DICE, -1},
+    {"Coin Flip", FORMAT_COIN_FLIP, -1},
+    {"Deal Cards", FORMAT_DEAL_CARDS, -1},
+};
+
 static const OutputCategory OUTPUT_CATEGORIES[] = {
     {"Numbers", NUMBER_TYPES, IM_ARRAYSIZE(NUMBER_TYPES)},
     {"Raw Data", RAW_DATA_TYPES, IM_ARRAYSIZE(RAW_DATA_TYPES)},
     {"Text & Passwords", TEXT_TYPES, IM_ARRAYSIZE(TEXT_TYPES)},
     {"Identifiers", IDENTIFIER_TYPES, IM_ARRAYSIZE(IDENTIFIER_TYPES)},
     {"Lists", LIST_TYPES, IM_ARRAYSIZE(LIST_TYPES)},
+    {"Dice, Coins & Cards", GAME_TYPES, IM_ARRAYSIZE(GAME_TYPES)},
     {"Encryption", ENCRYPTION_TYPES, IM_ARRAYSIZE(ENCRYPTION_TYPES)},
 };
 static constexpr int OUTPUT_CATEGORY_COUNT = IM_ARRAYSIZE(OUTPUT_CATEGORIES);

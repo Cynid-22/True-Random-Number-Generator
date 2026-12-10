@@ -33,6 +33,20 @@ namespace AppConfig {
     constexpr int KEY_MAX_CUSTOM_BYTES = 4096;
     constexpr unsigned KEY_MAX_RETRIES = 8;
 
+    constexpr size_t DICE_NOTATION_MAX_BYTES = 64;
+    constexpr int DICE_MAX_COUNT = 1000;
+    constexpr long long DICE_MAX_SIDES = 1000000;
+    constexpr long long DICE_MAX_NUMBER = 1000000000;
+    constexpr int DICE_MAX_TERMS = 20;
+    constexpr int DICE_MAX_TOTAL_DICE = 10000;
+    constexpr size_t DICE_MAX_ROLLED_PER_ITEM = 100000;
+
+    constexpr int COIN_MIN_FLIPS = 1;
+    constexpr int COIN_MAX_FLIPS = 100000;
+
+    constexpr int CARD_MIN_DECKS = 1;
+    constexpr int CARD_MAX_DECKS = 8;
+
     constexpr int ONE_TIME_PAD_MIN_MESSAGE_LENGTH = 1;
     constexpr int ONE_TIME_PAD_MAX_MESSAGE_LENGTH = INT_MAX;
 

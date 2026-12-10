@@ -5,7 +5,10 @@
 #include "../platform/unicode_path.h"
 #include "csprng.h"
 #include "formats/cancellation.h"
+#include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/dice_formats.h"
+#include "formats/item_layout.h"
 #include "formats/key_formats.h"
 #include "formats/number_formats.h"
 #include "formats/one_time_pad_format.h"
@@ -125,6 +128,18 @@ static size_t CalculateBytesPerItem(const OutputSettings &settings, int format) 
   case FORMAT_PRIVATE_KEY:
     bytesPerItem = static_cast<size_t>(KeyByteCount(settings));
     break;
+  case FORMAT_DICE:
+    bytesPerItem =
+        DiceDrawBudget(ParseDiceNotation(DiceNotationOf(settings))) * UNIFORM_DRAW_BYTES;
+    break;
+  case FORMAT_COIN_FLIP:
+    bytesPerItem = static_cast<size_t>(CoinFlipCount(settings)) * UNIFORM_DRAW_BYTES;
+    break;
+  case FORMAT_DEAL_CARDS: {
+    const long long dealt = CardsDealt(CardDealOf(settings));
+    bytesPerItem = dealt > 0 ? static_cast<size_t>(dealt) * UNIFORM_DRAW_BYTES : 0;
+    break;
+  }
   case FORMAT_LIST_PICK:
   case FORMAT_LIST_SHUFFLE:
     bytesPerItem = ListRandomByteCount(settings);
@@ -273,7 +288,17 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
   uuidV7Options.incrementBits = settings.uuidV7IncrementBits;
 
   const KeySpec keySpec = IsKeyFormat(format) ? KeySpecOf(settings) : KeySpec{};
-  const bool itemsSpanLines = KeyItemsSpanLines(settings);
+  const DiceRoll diceRoll =
+      format == FORMAT_DICE ? ParseDiceNotation(DiceNotationOf(settings)) : DiceRoll{};
+  if (!diceRoll.error.empty()) {
+    result.errorMessage = diceRoll.error;
+    return false;
+  }
+  const CardDeal cardDeal = CardDealOf(settings);
+  const MoreRandomBytes moreRandomBytes = [&input, mode](size_t byteCount) {
+    return GenerateRandomBytes(input, byteCount, mode);
+  };
+  const bool itemsSpanLines = ItemsSpanLines(settings);
   if (itemsSpanLines) {
     result.joinedItemLengths.reserve(quantity);
     result.joinedSeparatorLength = settings.blankLineBetweenItems ? 2 : 1;
@@ -388,6 +413,30 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
                               "the curve's range. Please try again.";
         return false;
       }
+      break;
+    }
+
+    case FORMAT_DICE: {
+      UniformDraws draws(itemBytes, moreRandomBytes);
+      try {
+        item = RollDice(draws, diceRoll, settings.diceShowRolls, itemBinary);
+      } catch (const TooManyDice &tooManyDice) {
+        result.errorMessage = tooManyDice.what();
+        return false;
+      }
+      break;
+    }
+
+    case FORMAT_COIN_FLIP: {
+      UniformDraws draws(itemBytes, moreRandomBytes);
+      item = FlipCoins(draws, CoinFlipCount(settings), settings.coinStyle,
+                       settings.coinShowTally, itemBinary);
+      break;
+    }
+
+    case FORMAT_DEAL_CARDS: {
+      UniformDraws draws(itemBytes, moreRandomBytes);
+      item = DealCards(draws, cardDeal, itemBinary);
       break;
     }
     }
@@ -543,6 +592,11 @@ GenerationResult GenerateOutput(
     if (!result.errorMessage.empty())
       return result;
   }
+  result.errorMessage = DiceNotationError(settings);
+  if (result.errorMessage.empty())
+    result.errorMessage = CardDealError(settings);
+  if (!result.errorMessage.empty())
+    return result;
 
   const size_t bytesPerItem = CalculateBytesPerItem(settings, format);
 
@@ -552,9 +606,10 @@ GenerationResult GenerateOutput(
     return result;
   }
   const size_t bytesNeeded = bytesPerItem * quantity;
-  const size_t integerRetryBytes = (format == FORMAT_INTEGER) ? bytesNeeded : 0;
+  const size_t topUpBytes =
+      (format == FORMAT_INTEGER || format == FORMAT_DICE) ? bytesNeeded : 0;
   const size_t outputReserveBytes = TruePathReserveBytes(
-      bytesNeeded > SIZE_MAX - integerRetryBytes ? SIZE_MAX : bytesNeeded + integerRetryBytes,
+      bytesNeeded > SIZE_MAX - topUpBytes ? SIZE_MAX : bytesNeeded + topUpBytes,
       TRUE_PATH_RESEED_INTERVAL_BYTES);
   const size_t reserveBytesToCopy =
       outputReserveBytes > SIZE_MAX - GENERATOR_RESERVE_SEED_BYTES

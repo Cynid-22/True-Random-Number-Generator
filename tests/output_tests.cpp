@@ -1,6 +1,7 @@
 #include "test_framework.h"
 #include "test_data.h"
 #include "../src/core/app_state.h"
+#include "../src/logic/formats/card_formats.h"
 #include "../src/logic/formats/list_formats.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
@@ -152,6 +153,12 @@ void ResetOutputSettingsInAppState() {
     g_state.listRemovePicked = false;
     g_state.listUseWeights = false;
     g_state.listItemWeights.clear();
+    SetBuffer(g_state.diceNotation, "3d6");
+    g_state.coinFlipsPerItem = 1;
+    g_state.cardDeck = CARD_DECK_STANDARD;
+    g_state.cardDeckCount = 1;
+    g_state.cardHands = 1;
+    g_state.cardsPerHand = 5;
 }
 
 const OutputSetting* FindSetting(const std::vector<OutputSetting>& settings, const char* name) {
@@ -662,6 +669,24 @@ TEST(RequiredEntropyForEachFormat) {
     g_state.outputFormat = FORMAT_UUID_V4;
     g_state.outputQuantity = 10;
     CHECK(CloseTo(CalculateRequiredEntropy(), 1220.0));
+
+    g_state.outputFormat = FORMAT_DICE;
+    SetBuffer(g_state.diceNotation, "100d20+5");
+    g_state.outputQuantity = 2;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 200 * std::log2(20.0)));
+    SetBuffer(g_state.diceNotation, "3d6+");
+    CHECK(CloseTo(CalculateRequiredEntropy(), AppConfig::MINIMUM_ENTROPY_BITS));
+
+    g_state.outputFormat = FORMAT_COIN_FLIP;
+    g_state.coinFlipsPerItem = 300;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 600.0));
+
+    g_state.outputFormat = FORMAT_DEAL_CARDS;
+    g_state.cardHands = 4;
+    g_state.cardsPerHand = 13;
+    g_state.outputQuantity = 3;
+    CHECK(CloseTo(CalculateRequiredEntropy(),
+                  3 * CSPRNG::CardDealBits(CSPRNG::CardDealOf(g_state))));
 
     g_state.outputFormat = FORMAT_ONE_TIME_PAD;
     g_state.oneTimePadInputMode = ONE_TIME_PAD_MESSAGE_LENGTH_INPUT;

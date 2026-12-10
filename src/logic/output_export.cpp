@@ -1,5 +1,7 @@
 #include "output_export.h"
+#include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/dice_formats.h"
 #include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/raw_data_format.h"
@@ -143,6 +145,27 @@ static void AddKeySettings(std::vector<OutputSetting> &settings) {
     settings.push_back(BooleanSetting("uppercase", g_state.keyHexUppercase));
 }
 
+static void AddDiceSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(TextSetting("notation", std::string(CSPRNG::DiceNotationOf(g_state))));
+  settings.push_back(BooleanSetting("showDice", g_state.diceShowRolls));
+}
+
+static void AddCoinSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(NumberSetting("flips", CSPRNG::CoinFlipCount(g_state)));
+  settings.push_back(TextSetting("style", CSPRNG::CoinStyleName(g_state.coinStyle)));
+  settings.push_back(BooleanSetting("tally", g_state.coinShowTally));
+}
+
+static void AddCardSettings(std::vector<OutputSetting> &settings) {
+  const CSPRNG::CardDeal deal = CSPRNG::CardDealOf(g_state);
+  settings.push_back(TextSetting("deck", CSPRNG::CardDeckName(deal.deck)));
+  settings.push_back(NumberSetting("decks", deal.deckCount));
+  settings.push_back(NumberSetting("hands", deal.hands));
+  settings.push_back(NumberSetting("cardsPerHand", deal.cardsPerHand));
+  settings.push_back(BooleanSetting("suitSymbols", deal.suitSymbols));
+  settings.push_back(BooleanSetting("sortedHands", deal.sortHands));
+}
+
 static void AddOneTimePadSettings(std::vector<OutputSetting> &settings) {
   settings.push_back(
       TextSetting("input", OneTimePadInputName(g_state.oneTimePadInputMode)));
@@ -228,6 +251,15 @@ std::vector<OutputSetting> CaptureOutputSettings() {
   case FORMAT_NONCE:
   case FORMAT_PRIVATE_KEY:
     AddKeySettings(settings);
+    break;
+  case FORMAT_DICE:
+    AddDiceSettings(settings);
+    break;
+  case FORMAT_COIN_FLIP:
+    AddCoinSettings(settings);
+    break;
+  case FORMAT_DEAL_CARDS:
+    AddCardSettings(settings);
     break;
   }
   return settings;

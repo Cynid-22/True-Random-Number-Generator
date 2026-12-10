@@ -1,4 +1,6 @@
 #include "logic.h"
+#include "formats/card_formats.h"
+#include "formats/dice_formats.h"
 #include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/one_time_pad_format.h"
@@ -94,6 +96,19 @@ float CalculateRequiredEntropy() {
         case FORMAT_PRIVATE_KEY:
             bits = (float)CSPRNG::KeyBits(CSPRNG::SelectedKeyAlgorithm(g_state),
                                           CSPRNG::KeyByteCount(g_state));
+            break;
+
+        case FORMAT_DICE:
+            bits = (float)CSPRNG::DiceBits(
+                CSPRNG::ParseDiceNotation(CSPRNG::DiceNotationOf(g_state)));
+            break;
+
+        case FORMAT_COIN_FLIP:
+            bits = (float)CSPRNG::CoinFlipCount(g_state);
+            break;
+
+        case FORMAT_DEAL_CARDS:
+            bits = (float)CSPRNG::CardDealBits(CSPRNG::CardDealOf(g_state));
             break;
     }
 

@@ -1,5 +1,5 @@
 #include "../../core/app_state.h"
-#include "../../logic/formats/key_formats.h"
+#include "../../logic/formats/item_layout.h"
 #include "../../logic/list_input.h"
 #include "../../logic/logic.h"
 #include "../gui.h"
@@ -90,6 +90,12 @@ static bool RenderSelectedFormatOptions() {
   case FORMAT_NONCE:
   case FORMAT_PRIVATE_KEY:
     return RenderKeyOptions();
+  case FORMAT_DICE:
+    return RenderDiceOptions();
+  case FORMAT_COIN_FLIP:
+    return RenderCoinOptions();
+  case FORMAT_DEAL_CARDS:
+    return RenderCardOptions();
   case FORMAT_ONE_TIME_PAD:
     RenderOneTimePadOptions();
     return false;
@@ -116,7 +122,9 @@ static void RenderItemLayoutCheckboxes(bool itemsJoinedOnOneLine,
     HelpMarker("With a separator, the shuffled items come out on one line, joined\n"
                "with it. Tick One item per line to get one item per line.");
   else if (itemsSpanLines)
-    HelpMarker("PEM blocks span several lines, so they are not numbered.");
+    HelpMarker(g_state.outputFormat == FORMAT_DEAL_CARDS
+                   ? "A deal with more than one hand spans several lines, so it is not numbered."
+                   : "PEM blocks span several lines, so they are not numbered.");
 }
 
 static bool RenderListOptions() {
@@ -140,7 +148,7 @@ static bool RenderListOptions() {
                                       AppConfig::OUTPUT_MAX_QUANTITY);
 
   ImGui::SameLine(0.0f, 24.0f);
-  RenderItemLayoutCheckboxes(false, CSPRNG::KeyItemsSpanLines(g_state));
+  RenderItemLayoutCheckboxes(false, CSPRNG::ItemsSpanLines(g_state));
 
   if (g_state.outputFormat == FORMAT_RAW_DATA)
     RenderRawDataCaseToggle();

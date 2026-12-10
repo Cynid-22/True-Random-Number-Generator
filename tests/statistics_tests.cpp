@@ -1,6 +1,8 @@
 #include "test_framework.h"
 #include "test_data.h"
 #include "../src/core/output_format.h"
+#include "../src/logic/formats/card_formats.h"
+#include "../src/logic/formats/dice_formats.h"
 #include "../src/logic/formats/list_formats.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
@@ -433,4 +435,198 @@ TEST(UuidV4KeepsEveryRandomBit) {
             mismatches++;
     }
     CHECK_EQ(mismatches, size_t(0));
+}
+
+namespace {
+
+constexpr size_t DICE_TOTAL_BYTES = 8;
+
+std::vector<int64_t> RollTotals(const char* notation, size_t rolls, uint64_t seed) {
+    ByteSource bytes(seed);
+    const std::vector<uint8_t> noBytesYet;
+    CSPRNG::UniformDraws draws(noBytesYet,
+                               [&bytes](size_t byteCount) { return bytes.Take(byteCount); });
+    const CSPRNG::DiceRoll roll = CSPRNG::ParseDiceNotation(notation);
+    std::vector<int64_t> totals;
+    totals.reserve(rolls);
+    std::vector<uint8_t> binaryValue;
+    for (size_t i = 0; i < rolls; i++) {
+        CSPRNG::RollDice(draws, roll, false, binaryValue);
+        uint64_t bits = 0;
+        for (size_t b = 0; b < DICE_TOTAL_BYTES; b++)
+            bits |= static_cast<uint64_t>(binaryValue[b]) << (8 * b);
+        totals.push_back(static_cast<int64_t>(bits));
+    }
+    return totals;
+}
+
+std::vector<size_t> RollCounts(const char* notation, int64_t lowest, size_t binCount,
+                               size_t rolls, uint64_t seed) {
+    std::vector<size_t> counts(binCount, 0);
+    for (int64_t total : RollTotals(notation, rolls, seed)) {
+        const int64_t bin = total - lowest;
+        if (bin < 0 || bin >= static_cast<int64_t>(binCount))
+            return {};
+        counts[static_cast<size_t>(bin)]++;
+    }
+    return counts;
+}
+
+std::vector<double> ScaledTo(std::vector<double> weights, size_t trials) {
+    const double totalWeight = std::accumulate(weights.begin(), weights.end(), 0.0);
+    for (double& weight : weights)
+        weight *= static_cast<double>(trials) / totalWeight;
+    return weights;
+}
+
+}
+
+TEST(DiceFacesAreUniform) {
+    CHECK(LooksUniform(RollCounts("d6", 1, 6, 60000, 201)));
+    CHECK(LooksUniform(RollCounts("d7", 1, 7, 70000, 202)));
+    CHECK(LooksUniform(RollCounts("d20", 1, 20, 100000, 203)));
+    CHECK(LooksUniform(RollCounts("dF", -1, 3, 30000, 204)));
+    CHECK(LooksUniform(RollCounts("d%", 1, 100, 200000, 205)));
+}
+
+TEST(RerolledFacesNeverStandAndTheRestStayUniform) {
+    CHECK(LooksUniform(RollCounts("d6r1", 2, 5, 50000, 206)));
+    CHECK(LooksUniform(RollCounts("d10r<4", 4, 7, 70000, 207)));
+    std::vector<size_t> counts = RollCounts("d8r=5", 1, 8, 70000, 208);
+    CHECK(counts.size() == 8 && counts[4] == 0);
+    if (counts.size() == 8) {
+        counts.erase(counts.begin() + 4);
+        CHECK(LooksUniform(counts));
+    }
+}
+
+TEST(ThreeD6SumsMatchTheExactDistribution) {
+    const size_t ROLLS = 108000;
+    std::vector<double> ways(16, 0.0);
+    for (int a = 1; a <= 6; a++)
+        for (int b = 1; b <= 6; b++)
+            for (int c = 1; c <= 6; c++)
+                ways[static_cast<size_t>(a + b + c - 3)] += 1.0;
+    CHECK(MatchesExpectedCounts(RollCounts("3d6", 3, 16, ROLLS, 209), ScaledTo(ways, ROLLS)));
+}
+
+TEST(FourD6DropLowestMatchesEveryOutcome) {
+    const size_t ROLLS = 129600;
+    std::vector<double> ways(16, 0.0);
+    for (int a = 1; a <= 6; a++)
+        for (int b = 1; b <= 6; b++)
+            for (int c = 1; c <= 6; c++)
+                for (int d = 1; d <= 6; d++)
+                    ways[static_cast<size_t>(a + b + c + d - std::min({a, b, c, d}) - 3)] += 1.0;
+    CHECK(MatchesExpectedCounts(RollCounts("4d6dl1", 3, 16, ROLLS, 210), ScaledTo(ways, ROLLS)));
+}
+
+TEST(KeepHighestAndKeepLowestMatchEveryOutcome) {
+    const size_t ROLLS = 40000;
+    std::vector<double> highest(20, 0.0);
+    std::vector<double> lowest(20, 0.0);
+    for (int a = 1; a <= 20; a++) {
+        for (int b = 1; b <= 20; b++) {
+            highest[static_cast<size_t>(std::max(a, b) - 1)] += 1.0;
+            lowest[static_cast<size_t>(std::min(a, b) - 1)] += 1.0;
+        }
+    }
+    CHECK(MatchesExpectedCounts(RollCounts("2d20kh1", 1, 20, ROLLS, 211),
+                                ScaledTo(highest, ROLLS)));
+    CHECK(MatchesExpectedCounts(RollCounts("2d20kl1", 1, 20, ROLLS, 212),
+                                ScaledTo(lowest, ROLLS)));
+}
+
+TEST(RerollOnceMatchesEveryOutcome) {
+    const size_t ROLLS = 72000;
+    std::vector<double> ways(6, 0.0);
+    for (int first = 1; first <= 6; first++) {
+        for (int second = 1; second <= 6; second++)
+            ways[static_cast<size_t>((first == 1 ? second : first) - 1)] += 1.0;
+    }
+    CHECK(MatchesExpectedCounts(RollCounts("d6ro1", 1, 6, ROLLS, 213), ScaledTo(ways, ROLLS)));
+}
+
+TEST(ExplodingDiceFollowTheChain) {
+    const size_t ROLLS = 72000;
+    const int64_t LAST_COUNTED_TOTAL = 11;
+    std::vector<size_t> counts(static_cast<size_t>(LAST_COUNTED_TOTAL) + 1, 0);
+    size_t higher = 0;
+    size_t belowOne = 0;
+    for (int64_t total : RollTotals("d6!", ROLLS, 214)) {
+        if (total < 1)
+            belowOne++;
+        else if (total > LAST_COUNTED_TOTAL)
+            higher++;
+        else
+            counts[static_cast<size_t>(total)]++;
+    }
+    CHECK_EQ(belowOne, size_t(0));
+    CHECK_EQ(counts[6], size_t(0));
+    for (size_t total = 1; total <= 5; total++)
+        CHECK(NearExpected(counts[total], ROLLS, 1.0 / 6.0));
+    for (size_t total = 7; total <= 11; total++)
+        CHECK(NearExpected(counts[total], ROLLS, 1.0 / 36.0));
+    CHECK(NearExpected(higher, ROLLS, 1.0 / 36.0));
+}
+
+TEST(SuccessCountsAreBinomial) {
+    const size_t ROLLS = 50000;
+    const double SUCCESS_CHANCE = 0.3;
+    std::vector<double> probabilities(6, 0.0);
+    for (int successes = 0; successes <= 5; successes++) {
+        double ways = 1.0;
+        for (int i = 0; i < successes; i++)
+            ways = ways * (5 - i) / (i + 1);
+        probabilities[static_cast<size_t>(successes)] =
+            ways * std::pow(SUCCESS_CHANCE, successes) *
+            std::pow(1.0 - SUCCESS_CHANCE, 5 - successes);
+    }
+    CHECK(MatchesExpectedCounts(RollCounts("5d10>=8", 0, 6, ROLLS, 215),
+                                ScaledTo(probabilities, ROLLS)));
+}
+
+TEST(CoinFlipsAreFair) {
+    const int FLIPS = 100000;
+    ByteSource bytes(216);
+    const std::vector<uint8_t> noBytesYet;
+    CSPRNG::UniformDraws draws(noBytesYet,
+                               [&bytes](size_t byteCount) { return bytes.Take(byteCount); });
+    std::vector<uint8_t> binaryValue;
+    CSPRNG::FlipCoins(draws, FLIPS, COIN_STYLE_DIGITS, false, binaryValue);
+    CHECK_EQ(binaryValue.size(), static_cast<size_t>(FLIPS));
+    std::vector<size_t> counts(2, 0);
+    size_t repeats = 0;
+    for (size_t i = 0; i < binaryValue.size(); i++) {
+        counts[binaryValue[i] & 1]++;
+        if (i > 0 && binaryValue[i] == binaryValue[i - 1])
+            repeats++;
+    }
+    CHECK(NearExpected(counts[1], binaryValue.size(), 0.5));
+    CHECK(NearExpected(repeats, binaryValue.size() - 1, 0.5));
+}
+
+TEST(DealtCardsAreUniformAtEveryPosition) {
+    const size_t DEALS = 26000;
+    const size_t DECK_CARDS = 52;
+    CSPRNG::CardDeal deal;
+    deal.hands = 1;
+    deal.cardsPerHand = static_cast<int>(DECK_CARDS);
+    ByteSource bytes(217);
+    const std::vector<uint8_t> noBytesYet;
+    CSPRNG::UniformDraws draws(noBytesYet,
+                               [&bytes](size_t byteCount) { return bytes.Take(byteCount); });
+    const size_t positions[] = {0, 1, 25, 50, 51};
+    std::vector<std::vector<size_t>> counts(std::size(positions),
+                                            std::vector<size_t>(DECK_CARDS, 0));
+    std::vector<uint8_t> binaryValue;
+    for (size_t i = 0; i < DEALS; i++) {
+        CSPRNG::DealCards(draws, deal, binaryValue);
+        if (binaryValue.size() != DECK_CARDS)
+            break;
+        for (size_t p = 0; p < std::size(positions); p++)
+            counts[p][binaryValue[positions[p]]]++;
+    }
+    for (const std::vector<size_t>& positionCounts : counts)
+        CHECK(LooksUniform(positionCounts));
 }

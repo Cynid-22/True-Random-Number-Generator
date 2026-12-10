@@ -1,7 +1,7 @@
 #include "generation_task.h"
 #include "../../core/app_state.h"
 #include "../../logic/formats/cancellation.h"
-#include "../../logic/formats/key_formats.h"
+#include "../../logic/formats/item_layout.h"
 #include "../../logic/list_input.h"
 #include "../../logic/output_export.h"
 #include "../gui.h"
@@ -71,7 +71,7 @@ static GeneratedOutputDetails CaptureOutputDetails() {
   details.numberedItems = g_state.numberListItems &&
                           g_state.outputFormat != FORMAT_ONE_TIME_PAD &&
                           !shuffleJoinsItemsOnOneLine &&
-                          !CSPRNG::KeyItemsSpanLines(g_state);
+                          !CSPRNG::ItemsSpanLines(g_state);
   return details;
 }
 

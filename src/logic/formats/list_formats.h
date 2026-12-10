@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "uniform_draw.h"
 
 namespace CSPRNG {
 
@@ -21,7 +22,7 @@ struct ListField {
     size_t itemLength;
 };
 
-inline constexpr size_t LIST_DRAW_BYTES = 8;
+inline constexpr size_t LIST_DRAW_BYTES = UNIFORM_DRAW_BYTES;
 inline constexpr size_t LIST_SPARE_DRAW_BYTES = 64;
 
 std::vector<ListField> SplitList(std::string_view text, const ListFormat& format);

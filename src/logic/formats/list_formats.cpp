@@ -1,6 +1,7 @@
 #include "list_formats.h"
 #include "../../crypto/secure_mem.h"
 #include "cancellation.h"
+#include "uniform_draw.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -288,15 +289,10 @@ double ListShuffleBits(size_t itemCount) {
 
 static uint64_t DrawBelow(const std::vector<uint8_t> &randomBytes, size_t &byteIndex,
                           uint64_t range) {
-  const uint64_t rejectBelow = (0 - range) % range;
-  while (byteIndex + LIST_DRAW_BYTES <= randomBytes.size()) {
-    uint64_t draw = 0;
-    for (size_t i = 0; i < LIST_DRAW_BYTES; i++)
-      draw = (draw << 8) | randomBytes[byteIndex++];
-    if (draw >= rejectBelow)
-      return draw % range;
-  }
-  throw std::runtime_error("List: too many random draws were rejected. Please try again.");
+  uint64_t value = 0;
+  if (!TryDrawBelow(randomBytes, byteIndex, range, value))
+    throw std::runtime_error("List: too many random draws were rejected. Please try again.");
+  return value;
 }
 
 class WeightTree {

@@ -13,7 +13,10 @@ enum OutputFormatId : int {
     FORMAT_LIST_SHUFFLE = 10,
     FORMAT_SECRET_KEY = 11,
     FORMAT_NONCE = 12,
-    FORMAT_PRIVATE_KEY = 13
+    FORMAT_PRIVATE_KEY = 13,
+    FORMAT_DICE = 14,
+    FORMAT_COIN_FLIP = 15,
+    FORMAT_DEAL_CARDS = 16
 };
 
 inline bool IsListFormat(int format) {
@@ -50,6 +53,21 @@ enum KeyEncoding : int {
     KEY_ENCODING_JWK = 3,
     KEY_ENCODING_PEM = 4,
     KEY_ENCODING_COUNT = 5
+};
+
+enum CoinStyle : int {
+    COIN_STYLE_WORDS = 0,
+    COIN_STYLE_LETTERS = 1,
+    COIN_STYLE_DIGITS = 2,
+    COIN_STYLE_COUNT = 3
+};
+
+enum CardDeck : int {
+    CARD_DECK_STANDARD = 0,
+    CARD_DECK_WITH_JOKERS = 1,
+    CARD_DECK_PIQUET = 2,
+    CARD_DECK_EUCHRE = 3,
+    CARD_DECK_COUNT = 4
 };
 
 enum CharacterCategory : int {
