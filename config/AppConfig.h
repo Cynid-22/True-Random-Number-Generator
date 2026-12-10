@@ -29,6 +29,10 @@ namespace AppConfig {
     constexpr int UUIDV7_MAX_INCREMENT_BITS = 48;
     constexpr int UUIDV7_WARN_INCREMENT_BITS = 12;
 
+    constexpr int KEY_MIN_CUSTOM_BYTES = 1;
+    constexpr int KEY_MAX_CUSTOM_BYTES = 4096;
+    constexpr unsigned KEY_MAX_RETRIES = 8;
+
     constexpr int ONE_TIME_PAD_MIN_MESSAGE_LENGTH = 1;
     constexpr int ONE_TIME_PAD_MAX_MESSAGE_LENGTH = INT_MAX;
 

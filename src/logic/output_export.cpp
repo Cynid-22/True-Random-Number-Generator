@@ -1,5 +1,6 @@
 #include "output_export.h"
 #include "formats/character_minimums.h"
+#include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/raw_data_format.h"
 #include "list_input.h"
@@ -132,6 +133,16 @@ static void AddUuidSettings(std::vector<OutputSetting> &settings) {
         NumberSetting("incrementBits", g_state.uuidV7IncrementBits));
 }
 
+static void AddKeySettings(std::vector<OutputSetting> &settings) {
+  const int encoding = CSPRNG::SelectedKeyEncoding(g_state);
+  settings.push_back(
+      TextSetting("algorithm", CSPRNG::SelectedKeyAlgorithm(g_state).name));
+  settings.push_back(NumberSetting("bytes", CSPRNG::KeyByteCount(g_state)));
+  settings.push_back(TextSetting("encoding", CSPRNG::KeyEncodingName(encoding)));
+  if (encoding == KEY_ENCODING_HEX)
+    settings.push_back(BooleanSetting("uppercase", g_state.keyHexUppercase));
+}
+
 static void AddOneTimePadSettings(std::vector<OutputSetting> &settings) {
   settings.push_back(
       TextSetting("input", OneTimePadInputName(g_state.oneTimePadInputMode)));
@@ -212,6 +223,11 @@ std::vector<OutputSetting> CaptureOutputSettings() {
   case FORMAT_LIST_PICK:
   case FORMAT_LIST_SHUFFLE:
     AddListSettings(settings);
+    break;
+  case FORMAT_SECRET_KEY:
+  case FORMAT_NONCE:
+  case FORMAT_PRIVATE_KEY:
+    AddKeySettings(settings);
     break;
   }
   return settings;

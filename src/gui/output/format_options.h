@@ -18,6 +18,7 @@ bool RenderPassphraseOptions();
 bool RenderRawDataOptions();
 void RenderRawDataCaseToggle();
 bool RenderUuidOptions();
+bool RenderKeyOptions();
 void RenderOneTimePadOptions();
 void RenderListPickOptions();
 void RenderListShuffleOptions();

@@ -35,6 +35,9 @@ static const OutputType IDENTIFIER_TYPES[] = {
 };
 static const OutputType ENCRYPTION_TYPES[] = {
     {"One-Time Pad", FORMAT_ONE_TIME_PAD, -1},
+    {"Secret Key", FORMAT_SECRET_KEY, -1},
+    {"Nonce / IV", FORMAT_NONCE, -1},
+    {"Private Key / Seed", FORMAT_PRIVATE_KEY, -1},
 };
 static const OutputType LIST_TYPES[] = {
     {"Pick From List", FORMAT_LIST_PICK, -1},

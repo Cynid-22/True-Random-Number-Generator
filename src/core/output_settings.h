@@ -65,6 +65,11 @@ struct OutputSettings {
     int uuidV7CounterBits = 12;
     int uuidV7IncrementBits = 32;
 
+    std::array<int, KEY_KIND_COUNT> keyAlgorithm{};
+    std::array<int, KEY_KIND_COUNT> keyEncoding = {KEY_ENCODING_HEX, KEY_ENCODING_HEX, KEY_ENCODING_PEM};
+    std::array<int, KEY_KIND_COUNT> keyCustomByteCount = {32, 12, 32};
+    bool keyHexUppercase = false;
+
     int passphraseWordList = WORD_LIST_NORDPASS;
     int passphraseWordCount = 6;
     int passphraseNumberCount = 0;

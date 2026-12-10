@@ -6,6 +6,7 @@
 #include "csprng.h"
 #include "formats/cancellation.h"
 #include "formats/character_minimums.h"
+#include "formats/key_formats.h"
 #include "formats/number_formats.h"
 #include "formats/one_time_pad_format.h"
 #include "formats/raw_data_format.h"
@@ -118,6 +119,11 @@ static size_t CalculateBytesPerItem(const OutputSettings &settings, int format) 
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:
     bytesPerItem = 16;
+    break;
+  case FORMAT_SECRET_KEY:
+  case FORMAT_NONCE:
+  case FORMAT_PRIVATE_KEY:
+    bytesPerItem = static_cast<size_t>(KeyByteCount(settings));
     break;
   case FORMAT_LIST_PICK:
   case FORMAT_LIST_SHUFFLE:
@@ -266,6 +272,13 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
   uuidV7Options.counterBits = settings.uuidV7CounterBits;
   uuidV7Options.incrementBits = settings.uuidV7IncrementBits;
 
+  const KeySpec keySpec = IsKeyFormat(format) ? KeySpecOf(settings) : KeySpec{};
+  const bool itemsSpanLines = KeyItemsSpanLines(settings);
+  if (itemsSpanLines) {
+    result.joinedItemLengths.reserve(quantity);
+    result.joinedSeparatorLength = settings.blankLineBetweenItems ? 2 : 1;
+  }
+
   for (size_t i = 0; i < quantity; i++) {
     if ((i & 0x3FF) == 0)
       ThrowIfGenerationCancelled();
@@ -358,10 +371,32 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
                             settings.uuidHyphens, uuidV7Options, uuidV7State,
                             itemBinary);
       break;
+
+    case FORMAT_SECRET_KEY:
+    case FORMAT_NONCE:
+    case FORMAT_PRIVATE_KEY: {
+      bool outsideValidRange = false;
+      item = GenerateKey(itemBytes, keySpec, outsideValidRange, itemBinary);
+      for (unsigned retry = 1;
+           outsideValidRange && retry <= AppConfig::KEY_MAX_RETRIES; retry++) {
+        Crypto::SecureClearVector(itemBytes);
+        itemBytes = GenerateRandomBytes(input, bytesPerItem, mode);
+        item = GenerateKey(itemBytes, keySpec, outsideValidRange, itemBinary);
+      }
+      if (outsideValidRange) {
+        result.errorMessage = "Private key: too many random draws fell outside "
+                              "the curve's range. Please try again.";
+        return false;
+      }
+      break;
+    }
     }
 
     AppendListItem(result.output, i, quantity, item.data(), item.size(),
-                   settings.numberListItems, settings.blankLineBetweenItems);
+                   settings.numberListItems && !itemsSpanLines,
+                   settings.blankLineBetweenItems);
+    if (itemsSpanLines)
+      result.joinedItemLengths.push_back(item.size());
     AppendBinaryItem(result.binaryOutput, i, quantity, itemBinary);
     Crypto::SecureClearVector(item);
     Crypto::SecureClearVector(itemBinary);

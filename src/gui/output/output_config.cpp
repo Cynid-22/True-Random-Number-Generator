@@ -1,4 +1,5 @@
 #include "../../core/app_state.h"
+#include "../../logic/formats/key_formats.h"
 #include "../../logic/list_input.h"
 #include "../../logic/logic.h"
 #include "../gui.h"
@@ -85,6 +86,10 @@ static bool RenderSelectedFormatOptions() {
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:
     return RenderUuidOptions();
+  case FORMAT_SECRET_KEY:
+  case FORMAT_NONCE:
+  case FORMAT_PRIVATE_KEY:
+    return RenderKeyOptions();
   case FORMAT_ONE_TIME_PAD:
     RenderOneTimePadOptions();
     return false;
@@ -98,15 +103,20 @@ static bool RenderSelectedFormatOptions() {
   return false;
 }
 
-static void RenderItemLayoutCheckboxes(bool itemsJoinedOnOneLine) {
+static void RenderItemLayoutCheckboxes(bool itemsJoinedOnOneLine,
+                                       bool itemsSpanLines) {
   ImGui::BeginDisabled(itemsJoinedOnOneLine);
   ImGui::Checkbox("Blank line between items", &g_state.blankLineBetweenItems);
   ImGui::SameLine();
+  ImGui::BeginDisabled(itemsSpanLines);
   ImGui::Checkbox("Number items (1. 2. 3.)", &g_state.numberListItems);
+  ImGui::EndDisabled();
   ImGui::EndDisabled();
   if (itemsJoinedOnOneLine)
     HelpMarker("With a separator, the shuffled items come out on one line, joined\n"
                "with it. Tick One item per line to get one item per line.");
+  else if (itemsSpanLines)
+    HelpMarker("PEM blocks span several lines, so they are not numbered.");
 }
 
 static bool RenderListOptions() {
@@ -115,7 +125,7 @@ static bool RenderListOptions() {
   if (g_state.outputFormat == FORMAT_LIST_SHUFFLE) {
     BeginOptionRow("Layout:");
     RenderItemLayoutCheckboxes(
-        !CSPRNG::ListJoinsWithLineBreaks(CSPRNG::ListFormatOf(g_state)));
+        !CSPRNG::ListJoinsWithLineBreaks(CSPRNG::ListFormatOf(g_state)), false);
     return false;
   }
 
@@ -130,7 +140,7 @@ static bool RenderListOptions() {
                                       AppConfig::OUTPUT_MAX_QUANTITY);
 
   ImGui::SameLine(0.0f, 24.0f);
-  RenderItemLayoutCheckboxes(false);
+  RenderItemLayoutCheckboxes(false, CSPRNG::KeyItemsSpanLines(g_state));
 
   if (g_state.outputFormat == FORMAT_RAW_DATA)
     RenderRawDataCaseToggle();

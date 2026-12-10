@@ -10,12 +10,47 @@ enum OutputFormatId : int {
     FORMAT_UUID_V4 = 7,
     FORMAT_UUID_V7 = 8,
     FORMAT_LIST_PICK = 9,
-    FORMAT_LIST_SHUFFLE = 10
+    FORMAT_LIST_SHUFFLE = 10,
+    FORMAT_SECRET_KEY = 11,
+    FORMAT_NONCE = 12,
+    FORMAT_PRIVATE_KEY = 13
 };
 
 inline bool IsListFormat(int format) {
     return format == FORMAT_LIST_PICK || format == FORMAT_LIST_SHUFFLE;
 }
+
+enum KeyKind : int {
+    KEY_KIND_SECRET_KEY = 0,
+    KEY_KIND_NONCE = 1,
+    KEY_KIND_PRIVATE_KEY = 2,
+    KEY_KIND_COUNT = 3
+};
+
+inline bool IsKeyFormat(int format) {
+    return format == FORMAT_SECRET_KEY || format == FORMAT_NONCE ||
+           format == FORMAT_PRIVATE_KEY;
+}
+
+inline int KeyKindOf(int format) {
+    switch (format) {
+    case FORMAT_NONCE:
+        return KEY_KIND_NONCE;
+    case FORMAT_PRIVATE_KEY:
+        return KEY_KIND_PRIVATE_KEY;
+    default:
+        return KEY_KIND_SECRET_KEY;
+    }
+}
+
+enum KeyEncoding : int {
+    KEY_ENCODING_HEX = 0,
+    KEY_ENCODING_BASE64 = 1,
+    KEY_ENCODING_BASE64URL = 2,
+    KEY_ENCODING_JWK = 3,
+    KEY_ENCODING_PEM = 4,
+    KEY_ENCODING_COUNT = 5
+};
 
 enum CharacterCategory : int {
     CHARACTER_NUMBERS = 0,

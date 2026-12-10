@@ -2,6 +2,7 @@
 #include "../crypto/secure_mem.h"
 #include "formats/cancellation.h"
 #include "formats/character_minimums.h"
+#include "formats/key_formats.h"
 #include "../platform/os_random.h"
 #include <algorithm>
 #include <chrono>
@@ -100,6 +101,12 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
     break;
   case FORMAT_LIST_SHUFFLE:
     info << "P:" << settings.shuffleListInPlace;
+    break;
+  case FORMAT_SECRET_KEY:
+  case FORMAT_NONCE:
+  case FORMAT_PRIVATE_KEY:
+    info << "K:" << SelectedKeyAlgorithmIndex(settings) << "B:" << KeyByteCount(settings)
+         << "E:" << SelectedKeyEncoding(settings);
     break;
   }
   if (settings.outputFormat != FORMAT_ONE_TIME_PAD)

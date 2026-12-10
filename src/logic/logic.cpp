@@ -1,4 +1,5 @@
 #include "logic.h"
+#include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/one_time_pad_format.h"
 #include "formats/raw_data_format.h"
@@ -86,6 +87,13 @@ float CalculateRequiredEntropy() {
         case FORMAT_LIST_SHUFFLE:
             bits = (float)CSPRNG::ListShuffleBits(
                 CSPRNG::CountListItems(CSPRNG::ListTextOf(g_state), CSPRNG::ListFormatOf(g_state)));
+            break;
+
+        case FORMAT_SECRET_KEY:
+        case FORMAT_NONCE:
+        case FORMAT_PRIVATE_KEY:
+            bits = (float)CSPRNG::KeyBits(CSPRNG::SelectedKeyAlgorithm(g_state),
+                                          CSPRNG::KeyByteCount(g_state));
             break;
     }
 
