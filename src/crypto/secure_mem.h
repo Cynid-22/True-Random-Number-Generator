@@ -122,6 +122,19 @@ void SecureClearVector(std::vector<T, Allocator>& vec) {
     }
 }
 
+template <typename Vector>
+class WipedOnScopeExit {
+public:
+    explicit WipedOnScopeExit(Vector& vec) noexcept : m_vec(vec) {}
+    ~WipedOnScopeExit() { SecureClearVector(m_vec); }
+
+    WipedOnScopeExit(const WipedOnScopeExit&) = delete;
+    WipedOnScopeExit& operator=(const WipedOnScopeExit&) = delete;
+
+private:
+    Vector& m_vec;
+};
+
 template <typename T, typename Allocator>
 void ReserveWithoutLeavingCopies(std::vector<T, Allocator>& vec, size_t extraElements) {
     size_t needed = vec.size() + extraElements;

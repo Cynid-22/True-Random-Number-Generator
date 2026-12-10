@@ -344,6 +344,8 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
                      randomBytes.begin() + (i + 1) * bytesPerItem);
     std::vector<char> item;
     std::vector<uint8_t> itemBinary;
+    const Crypto::WipedOnScopeExit itemWiper(item);
+    const Crypto::WipedOnScopeExit itemBinaryWiper(itemBinary);
 
     switch (format) {
     case FORMAT_DECIMAL:
@@ -504,8 +506,6 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
     if (itemsSpanLines)
       result.joinedItemLengths.push_back(item.size());
     AppendBinaryItem(result.binaryOutput, i, quantity, itemBinary);
-    Crypto::SecureClearVector(item);
-    Crypto::SecureClearVector(itemBinary);
   }
   return true;
 }

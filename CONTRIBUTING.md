@@ -19,6 +19,8 @@ The requirements and build steps are in the README's [Building](README.md#buildi
 ./build_tests.sh   # builds and runs the regression tests
 ```
 
+Release builds install the compiler packages pinned in `ci/msys2-toolchain.lock`. To move them to the current MSYS2 versions, run `python ci/update_msys2_toolchain_lock.py` (it needs the `zstandard` module or the `zstd` program) and commit the changed lock file.
+
 ## Guidelines
 
 ### Code Style

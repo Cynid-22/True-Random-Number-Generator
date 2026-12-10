@@ -74,6 +74,8 @@ This application implements the following security measures:
 
 ### Release Integrity
 - The release build runs in a job that can only read the repository: every Action is pinned to a full commit SHA, the checkout keeps no token, MSYS2 is not upgraded or restored from a cache, and Dependabot proposes updates to the pins
+- The compiler and every package it needs come from fixed package files listed in [ci/msys2-toolchain.lock](ci/msys2-toolchain.lock) with their SHA-256; a file that does not match, or any compiler package not in the list, stops the release. `ci/update_msys2_toolchain_lock.py` moves the list to newer versions
+- The release tag must have the form `v1.2.3`; any other tag stops the release before the build
 - The same job runs the regression tests (`build_tests.sh`) before it builds `TRNG.exe`; a failing test stops the release
 - Those tests check the words of every embedded word list against a fixed SHA-512, so a changed, added, removed or reordered word stops the release. TRNG does not check its own files at startup
 - The release build uses `-fstack-protector-strong`, `-D_FORTIFY_SOURCE=2` and the ASLR (high-entropy), DEP linker flags

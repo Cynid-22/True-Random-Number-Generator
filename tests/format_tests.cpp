@@ -2,6 +2,7 @@
 #include "test_data.h"
 #include "../config/AppConfig.h"
 #include "../src/core/output_format.h"
+#include "../src/crypto/secure_mem.h"
 #include "../src/crypto/sha512.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
@@ -14,6 +15,7 @@
 #include <climits>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 
 using Tests::BytesOf;
 using Tests::TextOf;
@@ -112,6 +114,24 @@ TEST(RandomCharactersRejectBiasedDraws) {
     CHECK(CSPRNG::GenerateRandomCharacters(bytes, 1, "", binaryValue).empty());
     CHECK_EQ(TextOf(CSPRNG::GenerateRandomCharacters({0x00, 0x02}, 1, "xyz", binaryValue)),
              std::string("z"));
+}
+
+TEST(RandomCharactersFailingMidPasswordLeavesNoCharacterIndices) {
+    std::vector<uint8_t> binaryValue = {9, 9};
+    const std::vector<uint8_t> bytesForThreeCharacters = {0x00, 0x01, 0x00, 0x02, 0x00, 0x03};
+    CHECK_THROWS(CSPRNG::GenerateRandomCharacters(bytesForThreeCharacters, 5, "0123456789",
+                                                  binaryValue));
+    CHECK(binaryValue.empty());
+}
+
+TEST(WipedOnScopeExitClearsTheVectorWhenAnExceptionLeavesTheScope) {
+    std::vector<char> secret = {'s', 'e', 'c', 'r', 'e', 't'};
+    try {
+        const Crypto::WipedOnScopeExit secretWiper(secret);
+        throw std::runtime_error("leaving the scope");
+    } catch (const std::runtime_error &) {
+    }
+    CHECK(secret.empty());
 }
 
 TEST(PassphraseRejectsBiasedDraws) {
