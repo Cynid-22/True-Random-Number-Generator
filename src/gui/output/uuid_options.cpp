@@ -6,18 +6,6 @@
 #include <cstdio>
 #include <string>
 
-static std::string PowerOfTwoText(int exponent) {
-  if (exponent <= 20)
-    return std::to_string(1ULL << exponent);
-  return "2^" + std::to_string(exponent);
-}
-
-static void HighlightedStat(const std::string &value, const char *label) {
-  ImGui::TextColored(UiColor::Highlight, "%s", value.c_str());
-  ImGui::SameLine(0.0f, 4.0f);
-  ImGui::TextColored(UiColor::LabelText, "%s", label);
-}
-
 static bool RenderOrderingMethodRow() {
   bool changed = false;
 

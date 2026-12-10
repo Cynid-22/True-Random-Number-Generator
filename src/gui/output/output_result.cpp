@@ -2,6 +2,7 @@
 #include "../../logic/formats/card_formats.h"
 #include "../../logic/formats/character_minimums.h"
 #include "../../logic/formats/dice_formats.h"
+#include "../../logic/formats/identifier_formats.h"
 #include "../../logic/formats/one_time_pad_format.h"
 #include "../../logic/list_input.h"
 #include "../../logic/logic.h"
@@ -168,6 +169,9 @@ static std::string FindErrorPreventingGeneration(bool canUseTruePath) {
 
   if (g_state.outputFormat == FORMAT_DEAL_CARDS)
     return CSPRNG::CardDealError(g_state);
+
+  if (g_state.outputFormat == FORMAT_NANOID)
+    return CSPRNG::NanoIdError(g_state);
 
   if (g_state.outputFormat != FORMAT_ONE_TIME_PAD)
     return "";

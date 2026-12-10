@@ -35,6 +35,8 @@ RawDataLayout GetRawDataLayout(int encoding, uint64_t bits);
 
 bool RawEncodingHasSingleCaseLetters(int encoding);
 
+const char *CrockfordBase32Alphabet();
+
 std::vector<char> GenerateRawData(
     const std::vector<uint8_t> &randomBytes,
     int amount,

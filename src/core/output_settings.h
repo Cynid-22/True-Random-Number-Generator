@@ -22,6 +22,7 @@ struct OutputSettings {
         diceNotation[0] = '3';
         diceNotation[1] = 'd';
         diceNotation[2] = '6';
+        nanoIdCustomAlphabet.assign(AppConfig::NANOID_ALPHABET_MAX_BYTES, '\0');
     }
 
     OutputSettings(const OutputSettings&) = default;
@@ -36,6 +37,7 @@ struct OutputSettings {
         Crypto::SecureClearVector(listText);
         Crypto::SecureClearVector(listSeparator);
         Crypto::SecureClearVector(diceNotation);
+        Crypto::SecureClearVector(nanoIdCustomAlphabet);
     }
 
     int outputFormat = FORMAT_DECIMAL;
@@ -69,6 +71,17 @@ struct OutputSettings {
     int uuidV7Ordering = UUIDV7_DEDICATED_COUNTER;
     int uuidV7CounterBits = 12;
     int uuidV7IncrementBits = 32;
+
+    int nanoIdAlphabet = NANOID_ALPHABET_URL_SAFE;
+    std::vector<char> nanoIdCustomAlphabet;
+    int nanoIdLength = 21;
+
+    int ulidOrdering = ULID_MONOTONIC_RANDOM;
+    int ulidIncrementBits = 32;
+    bool ulidLowercase = false;
+
+    int macSeparator = MAC_SEPARATOR_COLON;
+    bool macUppercase = false;
 
     std::array<int, KEY_KIND_COUNT> keyAlgorithm{};
     std::array<int, KEY_KIND_COUNT> keyEncoding = {KEY_ENCODING_HEX, KEY_ENCODING_HEX, KEY_ENCODING_PEM};

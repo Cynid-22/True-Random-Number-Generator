@@ -16,7 +16,10 @@ enum OutputFormatId : int {
     FORMAT_PRIVATE_KEY = 13,
     FORMAT_DICE = 14,
     FORMAT_COIN_FLIP = 15,
-    FORMAT_DEAL_CARDS = 16
+    FORMAT_DEAL_CARDS = 16,
+    FORMAT_NANOID = 17,
+    FORMAT_ULID = 18,
+    FORMAT_MAC_ADDRESS = 19
 };
 
 inline bool IsListFormat(int format) {
@@ -68,6 +71,32 @@ enum CardDeck : int {
     CARD_DECK_PIQUET = 2,
     CARD_DECK_EUCHRE = 3,
     CARD_DECK_COUNT = 4
+};
+
+enum NanoIdAlphabet : int {
+    NANOID_ALPHABET_URL_SAFE = 0,
+    NANOID_ALPHABET_ALPHANUMERIC = 1,
+    NANOID_ALPHABET_LOWERCASE = 2,
+    NANOID_ALPHABET_NO_LOOKALIKES = 3,
+    NANOID_ALPHABET_HEX = 4,
+    NANOID_ALPHABET_NUMBERS = 5,
+    NANOID_ALPHABET_CUSTOM = 6,
+    NANOID_ALPHABET_COUNT = 7
+};
+
+enum UlidOrdering : int {
+    ULID_MONOTONIC_RANDOM = 0,
+    ULID_MONOTONIC_PLUS_ONE = 1,
+    ULID_FULLY_RANDOM = 2,
+    ULID_ORDERING_COUNT = 3
+};
+
+enum MacSeparator : int {
+    MAC_SEPARATOR_COLON = 0,
+    MAC_SEPARATOR_HYPHEN = 1,
+    MAC_SEPARATOR_DOT = 2,
+    MAC_SEPARATOR_NONE = 3,
+    MAC_SEPARATOR_COUNT = 4
 };
 
 enum CharacterCategory : int {

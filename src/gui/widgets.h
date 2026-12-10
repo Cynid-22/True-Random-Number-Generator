@@ -22,6 +22,10 @@ float ComboWidthForText(float textWidth);
 
 void InlineDivider();
 
+void HighlightedStat(const std::string &value, const char *label);
+
+std::string PowerOfTwoText(int exponent);
+
 void HelpMarker(const char *text);
 
 const char *CurrentSpinnerFrame();

@@ -4,6 +4,7 @@
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
 #include "formats/dice_formats.h"
+#include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
 #include "../platform/os_random.h"
 #include <algorithm>
@@ -123,6 +124,18 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
          << "C:" << deal.cardsPerHand << "S:" << deal.suitSymbols << "O:" << deal.sortHands;
     break;
   }
+  case FORMAT_NANOID:
+    info << "A:" << NanoIdAlphabetOf(settings) << "L:" << NanoIdLengthOf(settings);
+    break;
+  case FORMAT_ULID: {
+    const UlidOptions options = UlidOptionsOf(settings);
+    info << "O:" << options.ordering << "B:" << options.incrementBits
+         << "C:" << options.lowercase;
+    break;
+  }
+  case FORMAT_MAC_ADDRESS:
+    info << "S:" << settings.macSeparator << "C:" << settings.macUppercase;
+    break;
   }
   if (settings.outputFormat != FORMAT_ONE_TIME_PAD)
     info << "|Q:" << settings.outputQuantity;

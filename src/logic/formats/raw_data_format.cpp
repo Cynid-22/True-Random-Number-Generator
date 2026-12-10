@@ -1,5 +1,6 @@
 #include "raw_data_format.h"
 #include "cancellation.h"
+#include "uniform_draw.h"
 #include "../../../config/AppConfig.h"
 #include <algorithm>
 #include <cctype>
@@ -45,6 +46,10 @@ static const char *RawEncodingAlphabet(int encoding) {
   default:
     return "0123456789abcdef";
   }
+}
+
+const char *CrockfordBase32Alphabet() {
+  return RawEncodingAlphabet(RAW_CROCKFORD32);
 }
 
 static int RawEncodingBitsPerCharacter(int encoding) {
@@ -242,20 +247,17 @@ static void WriteRandomDigits(GroupedCharacterWriter &writer,
                               const RawDataLayout &layout, const char *alphabet,
                               std::vector<uint8_t> &digitValues) {
   const unsigned radix = static_cast<unsigned>(strlen(alphabet));
-  const unsigned acceptBelow = 256 - 256 % radix;
-  uint64_t byteIndex = 0;
+  const size_t byteCount = static_cast<size_t>(layout.randomByteCount);
+  size_t byteIndex = 0;
   digitValues.reserve(layout.characterCount);
   for (uint64_t c = 0; c < layout.characterCount; c++) {
-    unsigned draw;
-    do {
-      if (byteIndex >= layout.randomByteCount)
-        throw std::runtime_error(
-            "Raw Data: too many random draws were rejected. Please try "
-            "again.");
-      draw = randomBytes[byteIndex++];
-    } while (draw >= acceptBelow);
-    writer.Write(alphabet[draw % radix]);
-    digitValues.push_back(static_cast<uint8_t>(draw % radix));
+    unsigned digit = 0;
+    if (!TryDrawDigit(randomBytes.data(), byteCount, byteIndex, radix, digit))
+      throw std::runtime_error(
+          "Raw Data: too many random draws were rejected. Please try "
+          "again.");
+    writer.Write(alphabet[digit]);
+    digitValues.push_back(static_cast<uint8_t>(digit));
   }
 }
 

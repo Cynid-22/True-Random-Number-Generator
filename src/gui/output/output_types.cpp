@@ -32,6 +32,9 @@ static const OutputType TEXT_TYPES[] = {
 static const OutputType IDENTIFIER_TYPES[] = {
     {"UUID v4", FORMAT_UUID_V4, -1},
     {"UUID v7", FORMAT_UUID_V7, -1},
+    {"ULID", FORMAT_ULID, -1},
+    {"NanoID", FORMAT_NANOID, -1},
+    {"MAC Address (local)", FORMAT_MAC_ADDRESS, -1},
 };
 static const OutputType ENCRYPTION_TYPES[] = {
     {"One-Time Pad", FORMAT_ONE_TIME_PAD, -1},

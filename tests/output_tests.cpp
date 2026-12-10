@@ -159,6 +159,12 @@ void ResetOutputSettingsInAppState() {
     g_state.cardDeckCount = 1;
     g_state.cardHands = 1;
     g_state.cardsPerHand = 5;
+    g_state.nanoIdAlphabet = NANOID_ALPHABET_URL_SAFE;
+    SetBuffer(g_state.nanoIdCustomAlphabet, "");
+    g_state.nanoIdLength = 21;
+    g_state.ulidOrdering = ULID_MONOTONIC_RANDOM;
+    g_state.ulidIncrementBits = 32;
+    g_state.macSeparator = MAC_SEPARATOR_COLON;
 }
 
 const OutputSetting* FindSetting(const std::vector<OutputSetting>& settings, const char* name) {
@@ -669,6 +675,26 @@ TEST(RequiredEntropyForEachFormat) {
     g_state.outputFormat = FORMAT_UUID_V4;
     g_state.outputQuantity = 10;
     CHECK(CloseTo(CalculateRequiredEntropy(), 1220.0));
+
+    g_state.outputFormat = FORMAT_NANOID;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 1260.0));
+    g_state.nanoIdAlphabet = NANOID_ALPHABET_CUSTOM;
+    SetBuffer(g_state.nanoIdCustomAlphabet, "0123456789");
+    g_state.nanoIdLength = 100;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 1000 * std::log2(10.0)));
+    SetBuffer(g_state.nanoIdCustomAlphabet, "");
+    g_state.nanoIdLength = 21;
+    g_state.nanoIdAlphabet = NANOID_ALPHABET_URL_SAFE;
+
+    g_state.outputFormat = FORMAT_ULID;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 790.0));
+    g_state.ulidOrdering = ULID_FULLY_RANDOM;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 800.0));
+    g_state.ulidOrdering = ULID_MONOTONIC_RANDOM;
+
+    g_state.outputFormat = FORMAT_MAC_ADDRESS;
+    g_state.outputQuantity = 20;
+    CHECK(CloseTo(CalculateRequiredEntropy(), 920.0));
 
     g_state.outputFormat = FORMAT_DICE;
     SetBuffer(g_state.diceNotation, "100d20+5");

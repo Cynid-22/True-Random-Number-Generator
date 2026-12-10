@@ -27,7 +27,26 @@ inline bool TryDrawBelow(const std::vector<uint8_t> &randomBytes, size_t &byteIn
   return false;
 }
 
-using MoreRandomBytes = std::function<std::vector<uint8_t>(size_t byteCount)>;
+inline constexpr unsigned BYTE_VALUE_COUNT = 256;
+
+inline unsigned DigitDrawAcceptBelow(unsigned radix) {
+  return BYTE_VALUE_COUNT - BYTE_VALUE_COUNT % radix;
+}
+
+inline bool TryDrawDigit(const uint8_t *randomBytes, size_t byteCount, size_t &byteIndex,
+                         unsigned radix, unsigned &digit) {
+  const unsigned acceptBelow = DigitDrawAcceptBelow(radix);
+  while (byteIndex < byteCount) {
+    const unsigned draw = randomBytes[byteIndex++];
+    if (draw < acceptBelow) {
+      digit = draw % radix;
+      return true;
+    }
+  }
+  return false;
+}
+
+using MoreRandomBytes =std::function<std::vector<uint8_t>(size_t byteCount)>;
 
 class UniformDraws {
 public:
@@ -45,6 +64,13 @@ public:
     while (!TryDrawBelow(*m_bytes, m_byteIndex, range, value))
       TopUp();
     return value;
+  }
+
+  unsigned DigitBelow(unsigned radix) {
+    unsigned digit = 0;
+    while (!TryDrawDigit(m_bytes->data(), m_bytes->size(), m_byteIndex, radix, digit))
+      TopUp();
+    return digit;
   }
 
 private:

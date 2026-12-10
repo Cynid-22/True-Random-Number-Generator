@@ -2,6 +2,7 @@
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
 #include "formats/dice_formats.h"
+#include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/raw_data_format.h"
@@ -135,6 +136,27 @@ static void AddUuidSettings(std::vector<OutputSetting> &settings) {
         NumberSetting("incrementBits", g_state.uuidV7IncrementBits));
 }
 
+static void AddNanoIdSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(
+      TextSetting("alphabet", CSPRNG::NanoIdAlphabetName(g_state.nanoIdAlphabet)));
+  settings.push_back(TextSetting("characters", CSPRNG::NanoIdAlphabetOf(g_state)));
+  settings.push_back(NumberSetting("length", CSPRNG::NanoIdLengthOf(g_state)));
+}
+
+static void AddUlidSettings(std::vector<OutputSetting> &settings) {
+  const CSPRNG::UlidOptions options = CSPRNG::UlidOptionsOf(g_state);
+  settings.push_back(BooleanSetting("lowercase", options.lowercase));
+  settings.push_back(TextSetting("ordering", CSPRNG::UlidOrderingName(options.ordering)));
+  if (options.ordering == ULID_MONOTONIC_RANDOM)
+    settings.push_back(NumberSetting("incrementBits", options.incrementBits));
+}
+
+static void AddMacAddressSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(
+      TextSetting("separator", CSPRNG::MacSeparatorName(g_state.macSeparator)));
+  settings.push_back(BooleanSetting("uppercase", g_state.macUppercase));
+}
+
 static void AddKeySettings(std::vector<OutputSetting> &settings) {
   const int encoding = CSPRNG::SelectedKeyEncoding(g_state);
   settings.push_back(
@@ -239,6 +261,15 @@ std::vector<OutputSetting> CaptureOutputSettings() {
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:
     AddUuidSettings(settings);
+    break;
+  case FORMAT_NANOID:
+    AddNanoIdSettings(settings);
+    break;
+  case FORMAT_ULID:
+    AddUlidSettings(settings);
+    break;
+  case FORMAT_MAC_ADDRESS:
+    AddMacAddressSettings(settings);
     break;
   case FORMAT_ONE_TIME_PAD:
     AddOneTimePadSettings(settings);

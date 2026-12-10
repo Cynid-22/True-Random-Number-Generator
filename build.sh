@@ -69,6 +69,7 @@ if ! g++ -std=c++17 -O2 -s -mwindows \
     src/gui/output/uuid_options.cpp \
     src/gui/output/key_options.cpp \
     src/gui/output/game_options.cpp \
+    src/gui/output/identifier_options.cpp \
     src/gui/output/one_time_pad_options.cpp \
     src/gui/output/list_options.cpp \
     src/gui/output/generation_task.cpp \
@@ -87,6 +88,7 @@ if ! g++ -std=c++17 -O2 -s -mwindows \
     src/logic/formats/uuid_formats.cpp \
     src/logic/formats/key_formats.cpp \
     src/logic/formats/dice_formats.cpp \
+    src/logic/formats/identifier_formats.cpp \
     src/logic/formats/card_formats.cpp \
     src/logic/formats/one_time_pad_format.cpp \
     src/logic/formats/list_formats.cpp \

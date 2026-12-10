@@ -17,6 +17,18 @@ void InlineDivider() {
   ImGui::SameLine();
 }
 
+void HighlightedStat(const std::string &value, const char *label) {
+  ImGui::TextColored(UiColor::Highlight, "%s", value.c_str());
+  ImGui::SameLine(0.0f, 4.0f);
+  ImGui::TextColored(UiColor::LabelText, "%s", label);
+}
+
+std::string PowerOfTwoText(int exponent) {
+  if (exponent <= 20)
+    return std::to_string(1ULL << exponent);
+  return "2^" + std::to_string(exponent);
+}
+
 void HelpMarker(const char *text) {
   ImGui::SameLine();
   ImGui::TextDisabled("(?)");

@@ -29,6 +29,15 @@ namespace AppConfig {
     constexpr int UUIDV7_MAX_INCREMENT_BITS = 48;
     constexpr int UUIDV7_WARN_INCREMENT_BITS = 12;
 
+    constexpr int NANOID_MIN_LENGTH = 1;
+    constexpr int NANOID_MAX_LENGTH = 4096;
+    constexpr size_t NANOID_MIN_ALPHABET_SIZE = 2;
+    constexpr size_t NANOID_ALPHABET_MAX_BYTES = 128;
+
+    constexpr int ULID_MIN_INCREMENT_BITS = 1;
+    constexpr int ULID_MAX_INCREMENT_BITS = 48;
+    constexpr int ULID_WARN_INCREMENT_BITS = 12;
+
     constexpr int KEY_MIN_CUSTOM_BYTES = 1;
     constexpr int KEY_MAX_CUSTOM_BYTES = 4096;
     constexpr unsigned KEY_MAX_RETRIES = 8;

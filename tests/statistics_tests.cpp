@@ -3,6 +3,7 @@
 #include "../src/core/output_format.h"
 #include "../src/logic/formats/card_formats.h"
 #include "../src/logic/formats/dice_formats.h"
+#include "../src/logic/formats/identifier_formats.h"
 #include "../src/logic/formats/list_formats.h"
 #include "../src/logic/formats/number_formats.h"
 #include "../src/logic/formats/one_time_pad_format.h"
@@ -629,4 +630,106 @@ TEST(DealtCardsAreUniformAtEveryPosition) {
     }
     for (const std::vector<size_t>& positionCounts : counts)
         CHECK(LooksUniform(positionCounts));
+}
+
+namespace {
+
+constexpr size_t BITS_IN_A_BYTE = 8;
+
+bool BitIsSet(const std::vector<uint8_t>& bytes, size_t bit) {
+    return (bytes[bit / BITS_IN_A_BYTE] >> (7 - bit % BITS_IN_A_BYTE)) & 1u;
+}
+
+std::string PrintableAsciiPrefix(size_t count) {
+    std::string characters;
+    for (char c = '!'; c <= '~' && characters.size() < count; c++)
+        characters.push_back(c);
+    return characters;
+}
+
+std::string PresetAlphabet(int alphabet) {
+    OutputSettings settings;
+    settings.nanoIdAlphabet = alphabet;
+    return CSPRNG::NanoIdAlphabetOf(settings);
+}
+
+}
+
+TEST(NanoIdCharactersAreUniformInEveryAlphabet) {
+    const int ID_LENGTH = 1000;
+    const int IDS_PER_ALPHABET = 60;
+    const std::string alphabets[] = {PresetAlphabet(NANOID_ALPHABET_NUMBERS),
+                                     PresetAlphabet(NANOID_ALPHABET_NO_LOOKALIKES),
+                                     PrintableAsciiPrefix(65), PrintableAsciiPrefix(94)};
+    ByteSource bytes(218);
+    const std::vector<uint8_t> noBytesYet;
+    CSPRNG::UniformDraws draws(noBytesYet,
+                               [&bytes](size_t byteCount) { return bytes.Take(byteCount); });
+    for (const std::string& alphabet : alphabets) {
+        std::vector<size_t> counts(alphabet.size(), 0);
+        size_t badCharacters = 0;
+        for (int i = 0; i < IDS_PER_ALPHABET; i++) {
+            std::vector<uint8_t> binaryValue;
+            const std::string id = Tests::TextOf(
+                CSPRNG::GenerateNanoId(draws, alphabet, ID_LENGTH, binaryValue));
+            for (size_t c = 0; c < id.size() && c < binaryValue.size(); c++) {
+                if (binaryValue[c] >= alphabet.size() || alphabet[binaryValue[c]] != id[c])
+                    badCharacters++;
+                else
+                    counts[binaryValue[c]]++;
+            }
+        }
+        CHECK_EQ(badCharacters, size_t(0));
+        CHECK(LooksUniform(counts));
+    }
+}
+
+TEST(UlidRandomBitsAreFair) {
+    const size_t ULIDS = 20000;
+    const size_t TIMESTAMP_BITS = 48;
+    const uint64_t TIMESTAMP_MS = 1700000000000ULL;
+    ByteSource bytes(219);
+    CSPRNG::UlidOptions options;
+    options.ordering = ULID_FULLY_RANDOM;
+    CSPRNG::UlidState state;
+    std::vector<size_t> ones(CSPRNG::ULID_BYTE_COUNT * BITS_IN_A_BYTE, 0);
+    for (size_t i = 0; i < ULIDS; i++) {
+        std::vector<uint8_t> binaryValue;
+        CSPRNG::GenerateUlid(bytes.Take(CSPRNG::ULID_BYTE_COUNT), options, TIMESTAMP_MS, state,
+                             binaryValue);
+        for (size_t bit = 0; bit < ones.size() && binaryValue.size() == CSPRNG::ULID_BYTE_COUNT;
+             bit++)
+            ones[bit] += BitIsSet(binaryValue, bit) ? 1 : 0;
+    }
+    size_t unfairBits = 0;
+    for (size_t bit = TIMESTAMP_BITS; bit < ones.size(); bit++) {
+        if (!NearExpected(ones[bit], ULIDS, 0.5))
+            unfairBits++;
+    }
+    CHECK_EQ(unfairBits, size_t(0));
+}
+
+TEST(MacAddressFreeBitsAreFair) {
+    const size_t ADDRESSES = 20000;
+    const size_t MULTICAST_BIT = 7;
+    const size_t LOCALLY_ADMINISTERED_BIT = 6;
+    ByteSource bytes(220);
+    std::vector<size_t> ones(CSPRNG::MAC_ADDRESS_BYTE_COUNT * BITS_IN_A_BYTE, 0);
+    for (size_t i = 0; i < ADDRESSES; i++) {
+        std::vector<uint8_t> binaryValue;
+        CSPRNG::GenerateMacAddress(bytes.Take(CSPRNG::MAC_ADDRESS_BYTE_COUNT), MAC_SEPARATOR_COLON,
+                                   false, binaryValue);
+        for (size_t bit = 0;
+             bit < ones.size() && binaryValue.size() == CSPRNG::MAC_ADDRESS_BYTE_COUNT; bit++)
+            ones[bit] += BitIsSet(binaryValue, bit) ? 1 : 0;
+    }
+    CHECK_EQ(ones[MULTICAST_BIT], size_t(0));
+    CHECK_EQ(ones[LOCALLY_ADMINISTERED_BIT], ADDRESSES);
+    size_t unfairBits = 0;
+    for (size_t bit = 0; bit < ones.size(); bit++) {
+        if (bit != MULTICAST_BIT && bit != LOCALLY_ADMINISTERED_BIT &&
+            !NearExpected(ones[bit], ADDRESSES, 0.5))
+            unfairBits++;
+    }
+    CHECK_EQ(unfairBits, size_t(0));
 }

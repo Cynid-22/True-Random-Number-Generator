@@ -86,6 +86,12 @@ static bool RenderSelectedFormatOptions() {
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:
     return RenderUuidOptions();
+  case FORMAT_ULID:
+    return RenderUlidOptions();
+  case FORMAT_NANOID:
+    return RenderNanoIdOptions();
+  case FORMAT_MAC_ADDRESS:
+    return RenderMacAddressOptions();
   case FORMAT_SECRET_KEY:
   case FORMAT_NONCE:
   case FORMAT_PRIVATE_KEY:

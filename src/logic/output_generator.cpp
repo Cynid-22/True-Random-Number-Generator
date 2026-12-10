@@ -8,6 +8,7 @@
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
 #include "formats/dice_formats.h"
+#include "formats/identifier_formats.h"
 #include "formats/item_layout.h"
 #include "formats/key_formats.h"
 #include "formats/number_formats.h"
@@ -122,6 +123,16 @@ static size_t CalculateBytesPerItem(const OutputSettings &settings, int format) 
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:
     bytesPerItem = 16;
+    break;
+  case FORMAT_NANOID:
+    bytesPerItem =
+        NanoIdByteBudget(NanoIdAlphabetOf(settings).size(), NanoIdLengthOf(settings));
+    break;
+  case FORMAT_ULID:
+    bytesPerItem = ULID_BYTE_COUNT;
+    break;
+  case FORMAT_MAC_ADDRESS:
+    bytesPerItem = MAC_ADDRESS_BYTE_COUNT;
     break;
   case FORMAT_SECRET_KEY:
   case FORMAT_NONCE:
@@ -287,6 +298,12 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
   uuidV7Options.counterBits = settings.uuidV7CounterBits;
   uuidV7Options.incrementBits = settings.uuidV7IncrementBits;
 
+  const std::string nanoIdAlphabet =
+      format == FORMAT_NANOID ? NanoIdAlphabetOf(settings) : std::string();
+  const int nanoIdLength = NanoIdLengthOf(settings);
+  const UlidOptions ulidOptions = UlidOptionsOf(settings);
+  UlidState ulidState;
+
   const KeySpec keySpec = IsKeyFormat(format) ? KeySpecOf(settings) : KeySpec{};
   const DiceRoll diceRoll =
       format == FORMAT_DICE ? ParseDiceNotation(DiceNotationOf(settings)) : DiceRoll{};
@@ -395,6 +412,22 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
       item = GenerateUUIDv7(itemBytes, settings.uuidUppercase,
                             settings.uuidHyphens, uuidV7Options, uuidV7State,
                             itemBinary);
+      break;
+
+    case FORMAT_NANOID: {
+      UniformDraws draws(itemBytes, moreRandomBytes);
+      item = GenerateNanoId(draws, nanoIdAlphabet, nanoIdLength, itemBinary);
+      break;
+    }
+
+    case FORMAT_ULID:
+      item = GenerateUlid(itemBytes, ulidOptions, CurrentUnixMilliseconds(), ulidState,
+                          itemBinary);
+      break;
+
+    case FORMAT_MAC_ADDRESS:
+      item = GenerateMacAddress(itemBytes, settings.macSeparator, settings.macUppercase,
+                                itemBinary);
       break;
 
     case FORMAT_SECRET_KEY:
@@ -595,6 +628,8 @@ GenerationResult GenerateOutput(
   result.errorMessage = DiceNotationError(settings);
   if (result.errorMessage.empty())
     result.errorMessage = CardDealError(settings);
+  if (result.errorMessage.empty())
+    result.errorMessage = NanoIdError(settings);
   if (!result.errorMessage.empty())
     return result;
 
@@ -607,7 +642,9 @@ GenerationResult GenerateOutput(
   }
   const size_t bytesNeeded = bytesPerItem * quantity;
   const size_t topUpBytes =
-      (format == FORMAT_INTEGER || format == FORMAT_DICE) ? bytesNeeded : 0;
+      (format == FORMAT_INTEGER || format == FORMAT_DICE || format == FORMAT_NANOID)
+          ? bytesNeeded
+          : 0;
   const size_t outputReserveBytes = TruePathReserveBytes(
       bytesNeeded > SIZE_MAX - topUpBytes ? SIZE_MAX : bytesNeeded + topUpBytes,
       TRUE_PATH_RESEED_INTERVAL_BYTES);

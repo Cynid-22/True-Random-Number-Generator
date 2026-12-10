@@ -1,6 +1,7 @@
 #include "logic.h"
 #include "formats/card_formats.h"
 #include "formats/dice_formats.h"
+#include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/one_time_pad_format.h"
@@ -78,6 +79,19 @@ float CalculateRequiredEntropy() {
 
         case FORMAT_UUID_V7:
             bits = (g_state.uuidV7Ordering == UUIDV7_FULLY_RANDOM) ? 74.0f : 73.0f;
+            break;
+
+        case FORMAT_NANOID:
+            bits = (float)CSPRNG::NanoIdBits(CSPRNG::NanoIdAlphabetOf(g_state).size(),
+                                             CSPRNG::NanoIdLengthOf(g_state));
+            break;
+
+        case FORMAT_ULID:
+            bits = (float)CSPRNG::UlidBits(CSPRNG::UlidOptionsOf(g_state).ordering);
+            break;
+
+        case FORMAT_MAC_ADDRESS:
+            bits = (float)CSPRNG::MAC_ADDRESS_RANDOM_BITS;
             break;
 
         case FORMAT_LIST_PICK:
