@@ -82,6 +82,8 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
       for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++)
         info << (category > 0 ? "," : "") << EffectiveMinimum(rules, category);
     }
+    if (CharacterPoolIsCustomized(rules))
+      info << "P:" << CharacterPool(rules);
     break;
   }
   case FORMAT_RAW_DATA:
@@ -92,6 +94,8 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
     info << "W:" << settings.passphraseWordCount
          << "L:" << settings.passphraseWordList
          << "N:" << settings.passphraseNumberCount;
+    if (settings.passphraseCase != PASSPHRASE_LOWERCASE)
+      info << "C:" << settings.passphraseCase;
     break;
   case FORMAT_ONE_TIME_PAD:
     info << "O:" << settings.oneTimePadInputMode;

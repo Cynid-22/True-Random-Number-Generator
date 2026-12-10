@@ -15,9 +15,18 @@ struct CharacterRules {
   int length = 0;
   std::array<bool, CHARACTER_CATEGORY_COUNT> included{};
   std::array<int, CHARACTER_CATEGORY_COUNT> minimums{};
+  bool useCustomSet = false;
+  std::string customSet;
+  bool excludeLookAlikes = false;
+  std::string excluded;
 };
 
 const char *CharacterCategoryCharacters(int category);
+const char *LookAlikeCharacters();
+bool CharacterPoolIsCustomized(const CharacterRules &rules);
+std::string CategoryCharacters(const CharacterRules &rules, int category);
+std::string CharacterPool(const CharacterRules &rules);
+std::string CharacterPoolError(const CharacterRules &rules);
 CharacterRules CharacterRulesOf(const OutputSettings &settings);
 bool CharacterMinimumsApplyToLength(int length);
 int EffectiveMinimum(const CharacterRules &rules, int category);

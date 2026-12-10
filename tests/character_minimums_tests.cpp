@@ -328,3 +328,90 @@ TEST(CharacterMinimumRulesAreChecked) {
     CHECK_EQ(CSPRNG::CharacterMinimumsBytesPerItem(Rules(4, {TICKED, TICKED, TICKED, TICKED}, {2, 2, 1, 0})),
              size_t(0));
 }
+
+TEST(CharacterPoolAppliesExclusionsAndCustomSets) {
+    CSPRNG::CharacterRules rules = Rules(8, {TICKED, TICKED, TICKED, TICKED}, {0, 0, 0, 0});
+    CHECK(!CSPRNG::CharacterPoolIsCustomized(rules));
+    CHECK_EQ(CSPRNG::CharacterPool(rules), CharacterSetOf(rules));
+    CHECK_EQ(std::string(CSPRNG::LookAlikeCharacters()), std::string("0Oo1lI5S"));
+
+    rules.excludeLookAlikes = true;
+    CHECK(CSPRNG::CharacterPoolIsCustomized(rules));
+    CHECK_EQ(CSPRNG::CharacterPool(rules).size(), size_t(94 - 8));
+    CHECK(CSPRNG::CharacterPool(rules).find_first_of("0Oo1lI5S") == std::string::npos);
+    CHECK_EQ(CSPRNG::CategoryCharacters(rules, CHARACTER_NUMBERS), std::string("2346789"));
+    rules.excluded = "aeiouAEIOU";
+    CHECK_EQ(CSPRNG::CategoryCharacters(rules, CHARACTER_LOWERCASE),
+             std::string("bcdfghjkmnpqrstvwxyz"));
+    CHECK(CSPRNG::CharacterRulesError(rules).empty());
+
+    CSPRNG::CharacterRules custom = Rules(8, {TICKED, TICKED, TICKED, TICKED}, {1, 1, 1, 1});
+    custom.useCustomSet = true;
+    custom.customSet = "abc";
+    CHECK_EQ(CSPRNG::CharacterPool(custom), std::string("abc"));
+    CHECK_EQ(CSPRNG::CategoryCharacters(custom, CHARACTER_NUMBERS), std::string());
+    CHECK(!CSPRNG::HasCharacterMinimums(custom));
+    CHECK(CSPRNG::CharacterRulesError(custom).empty());
+    CHECK(std::fabs(CSPRNG::UnrestrictedCharacterBits(custom) - 8.0 * std::log2(3.0)) <
+          BITS_TOLERANCE);
+    CHECK_THROWS(const CSPRNG::CharacterMinimumsSampler sampler(custom));
+}
+
+TEST(CharacterPoolErrors) {
+    CSPRNG::CharacterRules digits = Rules(8, {TICKED, UNTICKED, UNTICKED, UNTICKED}, {0, 0, 0, 0});
+    digits.excluded = "01234567";
+    CHECK(CSPRNG::CharacterPoolError(digits).empty());
+    digits.excluded = "012345678";
+    CHECK(!CSPRNG::CharacterPoolError(digits).empty());
+    digits.excluded = "0123456789";
+    CHECK(!CSPRNG::CharacterPoolError(digits).empty());
+    digits.excluded = "0 1";
+    CHECK(!CSPRNG::CharacterPoolError(digits).empty());
+    digits.excluded = "\xC3\xA9";
+    CHECK(!CSPRNG::CharacterPoolError(digits).empty());
+
+    CSPRNG::CharacterRules custom = Rules(8, {UNTICKED, UNTICKED, UNTICKED, UNTICKED}, {0, 0, 0, 0});
+    custom.useCustomSet = true;
+    custom.customSet = "ab";
+    CHECK(CSPRNG::CharacterPoolError(custom).empty());
+    custom.customSet = "aba";
+    CHECK(!CSPRNG::CharacterPoolError(custom).empty());
+    custom.customSet = "a";
+    CHECK(!CSPRNG::CharacterPoolError(custom).empty());
+    custom.customSet = "a\x7F";
+    CHECK(!CSPRNG::CharacterPoolError(custom).empty());
+    custom.customSet = "ab";
+    custom.excluded = "a";
+    CHECK(!CSPRNG::CharacterPoolError(custom).empty());
+
+    CSPRNG::CharacterRules emptiedMinimum = Rules(8, {TICKED, TICKED, UNTICKED, UNTICKED}, {1, 0, 0, 0});
+    emptiedMinimum.excluded = "0123456789";
+    CHECK(CSPRNG::CharacterPoolError(emptiedMinimum).empty());
+    CHECK(!CSPRNG::CharacterRulesError(emptiedMinimum).empty());
+    CHECK_THROWS(const CSPRNG::CharacterMinimumsSampler sampler(emptiedMinimum));
+}
+
+TEST(CharacterMinimumsCountOnlyKeptCharacters) {
+    CSPRNG::CharacterRules rules = Rules(4, {TICKED, TICKED, UNTICKED, UNTICKED}, {1, 1, 0, 0});
+    rules.excludeLookAlikes = true;
+    const CSPRNG::CharacterMinimumsSampler sampler(rules);
+    const uint64_t kept = 7 + 23;
+    const uint64_t expected = kept * kept * kept * kept - 23ull * 23 * 23 * 23 - 7ull * 7 * 7 * 7;
+    uint64_t count = 0;
+    CHECK(sampler.CountAsUint64(count));
+    CHECK_EQ(count, expected);
+    CHECK(std::fabs(sampler.Bits() - std::log2(static_cast<double>(expected))) < BITS_TOLERANCE);
+
+    std::set<std::string> seen;
+    std::vector<uint8_t> binaryValue;
+    for (uint64_t index = 0; index < count; index += count / 997) {
+        const std::string password = TextOf(sampler.PasswordAtIndex(index, binaryValue));
+        CHECK(MeetsRules(password, rules));
+        CHECK(password.find_first_of("0Oo1lI5S") == std::string::npos);
+        seen.insert(password);
+    }
+    const std::string last = TextOf(sampler.PasswordAtIndex(count - 1, binaryValue));
+    CHECK(MeetsRules(last, rules));
+    CHECK(last.find_first_of("0Oo1lI5S") == std::string::npos);
+    CHECK(seen.size() > 990);
+}

@@ -2,6 +2,7 @@
 #include "test_data.h"
 #include "../src/core/output_format.h"
 #include "../src/logic/formats/card_formats.h"
+#include "../src/logic/formats/character_minimums.h"
 #include "../src/logic/formats/dice_formats.h"
 #include "../src/logic/formats/identifier_formats.h"
 #include "../src/logic/formats/list_formats.h"
@@ -254,8 +255,12 @@ TEST(RandomCharactersAreUniformOverTheSet) {
     const int LENGTH = static_cast<int>(CHARACTER_SET_SIZE) * 500;
     ByteSource bytes(109);
     std::vector<uint8_t> binaryValue;
+    std::string allSets;
+    for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++)
+        allSets += CSPRNG::CharacterCategoryCharacters(category);
+    CHECK_EQ(allSets.size(), CHARACTER_SET_SIZE);
     const std::string text = Tests::TextOf(CSPRNG::GenerateRandomCharacters(
-        bytes.Take(static_cast<size_t>(LENGTH) * 4), LENGTH, true, true, true, true, binaryValue));
+        bytes.Take(static_cast<size_t>(LENGTH) * 4), LENGTH, allSets, binaryValue));
     CHECK_EQ(text.size(), static_cast<size_t>(LENGTH));
     std::vector<size_t> counts(CHARACTER_SET_SIZE, 0);
     size_t badIndices = 0;
@@ -268,12 +273,49 @@ TEST(RandomCharactersAreUniformOverTheSet) {
     CHECK_EQ(badIndices, size_t(0));
     CHECK(LooksUniform(counts));
 
+    const std::string letters =
+        std::string(CSPRNG::CharacterCategoryCharacters(CHARACTER_UPPERCASE)) +
+        CSPRNG::CharacterCategoryCharacters(CHARACTER_LOWERCASE);
     const std::string lettersOnly = Tests::TextOf(CSPRNG::GenerateRandomCharacters(
-        bytes.Take(4000), 1000, false, true, true, false, binaryValue));
+        bytes.Take(4000), 1000, letters, binaryValue));
     CHECK_EQ(lettersOnly.size(), size_t(1000));
     CHECK(std::all_of(lettersOnly.begin(), lettersOnly.end(), [](char character) {
         return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z');
     }));
+}
+
+TEST(RandomCharactersAreUniformOverFilteredAndCustomPools) {
+    CSPRNG::CharacterRules filtered;
+    filtered.included = {true, true, true, true};
+    filtered.excludeLookAlikes = true;
+    filtered.excluded = "{}[]";
+    CSPRNG::CharacterRules custom;
+    custom.useCustomSet = true;
+    custom.customSet = "AbC12$x";
+    custom.excludeLookAlikes = true;
+    const size_t expectedSizes[] = {94 - 8 - 4, 6};
+    const CSPRNG::CharacterRules* rulesToCheck[] = {&filtered, &custom};
+    ByteSource bytes(112);
+    for (size_t r = 0; r < 2; r++) {
+        const std::string pool = CSPRNG::CharacterPool(*rulesToCheck[r]);
+        CHECK_EQ(pool.size(), expectedSizes[r]);
+        const int length = static_cast<int>(pool.size()) * 500;
+        std::vector<uint8_t> binaryValue;
+        const std::string text = Tests::TextOf(CSPRNG::GenerateRandomCharacters(
+            bytes.Take(static_cast<size_t>(length) * 4), length, pool, binaryValue));
+        CHECK_EQ(text.size(), static_cast<size_t>(length));
+        CHECK(text.find_first_of("0Oo1lI5S{}[]") == std::string::npos);
+        std::vector<size_t> counts(pool.size(), 0);
+        size_t badIndices = 0;
+        for (size_t c = 0; c < text.size() && c < binaryValue.size(); c++) {
+            if (binaryValue[c] >= pool.size() || pool[binaryValue[c]] != text[c])
+                badIndices++;
+            else
+                counts[binaryValue[c]]++;
+        }
+        CHECK_EQ(badIndices, size_t(0));
+        CHECK(LooksUniform(counts));
+    }
 }
 
 TEST(PassphraseWordsAreUniform) {
@@ -282,8 +324,8 @@ TEST(PassphraseWordsAreUniform) {
     ByteSource bytes(110);
     std::vector<uint8_t> binaryValue;
     const std::string passphrase = Tests::TextOf(CSPRNG::GeneratePassphrase(
-        bytes.Take(static_cast<size_t>(WORD_COUNT) * 3 + 300), WORD_COUNT, 0, " ", words,
-        binaryValue));
+        bytes.Take(static_cast<size_t>(WORD_COUNT) * 3 + 300), WORD_COUNT, 0, " ",
+        PASSPHRASE_LOWERCASE, words, binaryValue));
     CHECK_EQ(binaryValue.size(), static_cast<size_t>(WORD_COUNT) * UINT32_BYTES);
     std::vector<size_t> counts(words.size(), 0);
     size_t badIndices = 0;
@@ -307,7 +349,8 @@ TEST(PassphraseNumbersAreUniformDigitsInFreeSlots) {
     ByteSource bytes(111);
     std::vector<uint8_t> binaryValue;
     const std::string passphrase = Tests::TextOf(CSPRNG::GeneratePassphrase(
-        bytes.Take(9600), WORD_COUNT, NUMBER_COUNT, "-", words, binaryValue));
+        bytes.Take(9600), WORD_COUNT, NUMBER_COUNT, "-", PASSPHRASE_TITLE_CASE, words,
+        binaryValue));
 
     const size_t slotStart = static_cast<size_t>(WORD_COUNT) * UINT32_BYTES;
     const size_t slotCount = static_cast<size_t>(WORD_COUNT) * 2;

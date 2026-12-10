@@ -8,11 +8,10 @@ namespace CSPRNG {
 std::vector<char> GenerateRandomCharacters(
     const std::vector<uint8_t> &randomBytes,
     int length,
-    bool includeNumbers,
-    bool includeUppercase,
-    bool includeLowercase,
-    bool includeSpecial,
+    const std::string &characterSet,
     std::vector<uint8_t> &binaryValue);
+
+const char *PassphraseCaseName(int letterCase);
 
 double PassphraseNumberBits(int wordCount, int numberCount);
 
@@ -23,6 +22,7 @@ std::vector<char> GeneratePassphrase(
     int wordCount,
     int numberCount,
     const std::string &separator,
+    int letterCase,
     const std::vector<std::string> &wordList,
     std::vector<uint8_t> &binaryValue);
 

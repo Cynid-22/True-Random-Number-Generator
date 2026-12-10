@@ -1,5 +1,6 @@
 #include "logic.h"
 #include "formats/card_formats.h"
+#include "formats/character_minimums.h"
 #include "formats/dice_formats.h"
 #include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
@@ -35,17 +36,8 @@ float CalculateRequiredEntropy() {
         }
 
         case FORMAT_RANDOM_CHARACTERS:
-        {
-            int characterSetSize = 0;
-            if (g_state.includeNumbers) characterSetSize += 10;
-            if (g_state.includeUppercase) characterSetSize += 26;
-            if (g_state.includeLowercase) characterSetSize += 26;
-            if (g_state.includeSpecial) characterSetSize += 32;
-
-            if (characterSetSize < 1) characterSetSize = 1;
-            bits = g_state.randomCharactersLength * std::log2((double)characterSetSize);
+            bits = (float)CSPRNG::UnrestrictedCharacterBits(CSPRNG::CharacterRulesOf(g_state));
             break;
-        }
 
         case FORMAT_RAW_DATA:
             bits = (float)CSPRNG::GetRawDataLayout(

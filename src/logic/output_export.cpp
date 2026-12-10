@@ -6,6 +6,7 @@
 #include "formats/key_formats.h"
 #include "formats/list_formats.h"
 #include "formats/raw_data_format.h"
+#include "formats/text_formats.h"
 #include "list_input.h"
 #include "word_lists.h"
 #include <cstdint>
@@ -101,6 +102,25 @@ static void AddCharacterMinimumSettings(std::vector<OutputSetting> &settings) {
       settings.push_back(NumberSetting(MINIMUM_SETTING_NAMES[category],
                                        CSPRNG::EffectiveMinimum(rules, category)));
   }
+}
+
+static void AddRandomCharactersSettings(std::vector<OutputSetting> &settings) {
+  const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
+  settings.push_back(NumberSetting("length", rules.length));
+  if (rules.useCustomSet) {
+    settings.push_back(TextSetting("customSet", rules.customSet));
+  } else {
+    settings.push_back(BooleanSetting("numbers", g_state.includeNumbers));
+    settings.push_back(BooleanSetting("uppercase", g_state.includeUppercase));
+    settings.push_back(BooleanSetting("lowercase", g_state.includeLowercase));
+    settings.push_back(BooleanSetting("special", g_state.includeSpecial));
+  }
+  settings.push_back(BooleanSetting("excludeLookAlikes", rules.excludeLookAlikes));
+  if (!rules.excluded.empty())
+    settings.push_back(TextSetting("excluded", rules.excluded));
+  if (CSPRNG::CharacterPoolIsCustomized(rules))
+    settings.push_back(TextSetting("characters", CSPRNG::CharacterPool(rules)));
+  AddCharacterMinimumSettings(settings);
 }
 
 static void AddRawDataSettings(std::vector<OutputSetting> &settings) {
@@ -240,12 +260,7 @@ std::vector<OutputSetting> CaptureOutputSettings() {
     settings.push_back(NumberSetting("max", g_state.integerMax));
     break;
   case FORMAT_RANDOM_CHARACTERS:
-    settings.push_back(NumberSetting("length", g_state.randomCharactersLength));
-    settings.push_back(BooleanSetting("numbers", g_state.includeNumbers));
-    settings.push_back(BooleanSetting("uppercase", g_state.includeUppercase));
-    settings.push_back(BooleanSetting("lowercase", g_state.includeLowercase));
-    settings.push_back(BooleanSetting("special", g_state.includeSpecial));
-    AddCharacterMinimumSettings(settings);
+    AddRandomCharactersSettings(settings);
     break;
   case FORMAT_RAW_DATA:
     AddRawDataSettings(settings);
@@ -257,6 +272,8 @@ std::vector<OutputSetting> CaptureOutputSettings() {
     settings.push_back(NumberSetting("numbers", g_state.passphraseNumberCount));
     settings.push_back(
         TextSetting("separator", g_state.passphraseSeparator.data()));
+    settings.push_back(TextSetting(
+        "capitalization", CSPRNG::PassphraseCaseName(g_state.passphraseCase)));
     break;
   case FORMAT_UUID_V4:
   case FORMAT_UUID_V7:

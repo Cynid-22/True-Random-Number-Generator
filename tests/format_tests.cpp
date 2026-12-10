@@ -104,24 +104,26 @@ TEST(IntegerRejectsDrawsBelowTheBias) {
 TEST(RandomCharactersRejectBiasedDraws) {
     std::vector<uint8_t> binaryValue;
     const std::vector<uint8_t> bytes = {0xFF, 0xFA, 0x00, 0x03};
-    CHECK_EQ(TextOf(CSPRNG::GenerateRandomCharacters(bytes, 1, true, false, false, false,
-                                                     binaryValue)),
+    CHECK_EQ(TextOf(CSPRNG::GenerateRandomCharacters(bytes, 1, "0123456789", binaryValue)),
              std::string("3"));
     CHECK(binaryValue == std::vector<uint8_t>{3});
-    CHECK_THROWS(CSPRNG::GenerateRandomCharacters(std::vector<uint8_t>(64, 0xFF), 1, true,
-                                                  false, false, false, binaryValue));
-    CHECK(CSPRNG::GenerateRandomCharacters(bytes, 1, false, false, false, false, binaryValue)
-              .empty());
+    CHECK_THROWS(CSPRNG::GenerateRandomCharacters(std::vector<uint8_t>(64, 0xFF), 1,
+                                                  "0123456789", binaryValue));
+    CHECK(CSPRNG::GenerateRandomCharacters(bytes, 1, "", binaryValue).empty());
+    CHECK_EQ(TextOf(CSPRNG::GenerateRandomCharacters({0x00, 0x02}, 1, "xyz", binaryValue)),
+             std::string("z"));
 }
 
 TEST(PassphraseRejectsBiasedDraws) {
     const std::vector<std::string> words = {"alpha", "bravo", "charlie"};
     const std::vector<uint8_t> bytes = {0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x02, 0x00, 0x00, 0x04};
     std::vector<uint8_t> binaryValue;
-    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(bytes, 2, 0, "-", words, binaryValue)),
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(bytes, 2, 0, "-", PASSPHRASE_LOWERCASE, words,
+                                               binaryValue)),
              std::string("charlie-bravo"));
     CHECK(binaryValue == (std::vector<uint8_t>{2, 0, 0, 0, 1, 0, 0, 0}));
-    CHECK_THROWS(CSPRNG::GeneratePassphrase(bytes, 2, 5, "-", words, binaryValue));
+    CHECK_THROWS(CSPRNG::GeneratePassphrase(bytes, 2, 5, "-", PASSPHRASE_LOWERCASE, words,
+                                            binaryValue));
     CHECK(std::fabs(CSPRNG::PassphraseNumberBits(1, 1) - (std::log2(10.0) + 1.0)) < 1e-9);
 }
 
@@ -161,10 +163,50 @@ TEST(PassphraseNumbersGoIntoFreeSlots) {
     const std::vector<uint8_t> bytes = Tests::RandomBytes(21, 256);
     std::vector<uint8_t> binaryValue;
     const std::string passphrase =
-        TextOf(CSPRNG::GeneratePassphrase(bytes, 3, 4, " ", words, binaryValue));
+        TextOf(CSPRNG::GeneratePassphrase(bytes, 3, 4, " ", PASSPHRASE_LOWERCASE, words,
+                                          binaryValue));
     const auto digits = std::count_if(passphrase.begin(), passphrase.end(),
                                       [](char character) { return character >= '0' && character <= '9'; });
     CHECK_EQ(digits, 4);
+}
+
+TEST(PassphraseCaseStyles) {
+    const std::vector<std::string> words = {"alpha", "bravo", "charlie"};
+    const std::vector<uint8_t> bytes = {0x00, 0x00, 0x02, 0x00, 0x00, 0x00};
+    std::vector<uint8_t> lowerBinary;
+    std::vector<uint8_t> binaryValue;
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(bytes, 2, 0, "-", PASSPHRASE_LOWERCASE, words,
+                                               lowerBinary)),
+             std::string("charlie-alpha"));
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(bytes, 2, 0, "-", PASSPHRASE_TITLE_CASE, words,
+                                               binaryValue)),
+             std::string("Charlie-Alpha"));
+    CHECK(binaryValue == lowerBinary);
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(bytes, 2, 0, "-", PASSPHRASE_UPPERCASE, words,
+                                               binaryValue)),
+             std::string("CHARLIE-ALPHA"));
+    CHECK(binaryValue == lowerBinary);
+
+    const std::vector<std::string> mixedWords = {"McDonald", "x-ray"};
+    const std::vector<uint8_t> numberBytes = {0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+                                              0x00, 0x00, 0x00, 0x00, 0x00, 0x07};
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(numberBytes, 2, 1, " ", PASSPHRASE_TITLE_CASE,
+                                               mixedWords, binaryValue)),
+             std::string("7Mcdonald X-ray"));
+    CHECK_EQ(TextOf(CSPRNG::GeneratePassphrase(numberBytes, 2, 1, " ", PASSPHRASE_LOWERCASE,
+                                               mixedWords, binaryValue)),
+             std::string("7mcdonald x-ray"));
+    CHECK_EQ(std::string(CSPRNG::PassphraseCaseName(PASSPHRASE_TITLE_CASE)),
+             std::string("Title Case"));
+}
+
+TEST(WordListsAreLowercaseSoEveryCaseKeepsTheirBits) {
+    for (int wordListId = 0; wordListId < WORD_LIST_COUNT; wordListId++) {
+        const WordLists::WordList& list = WordLists::Get(wordListId);
+        CHECK(list.IsUsable());
+        for (unsigned char character = 'A'; character <= 'Z'; character++)
+            CHECK(!list.usesCharacter[character]);
+    }
 }
 
 TEST(WordListsLoadFromTheExe) {

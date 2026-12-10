@@ -23,6 +23,8 @@ struct OutputSettings {
         diceNotation[1] = 'd';
         diceNotation[2] = '6';
         nanoIdCustomAlphabet.assign(AppConfig::NANOID_ALPHABET_MAX_BYTES, '\0');
+        randomCharactersCustomSet.assign(AppConfig::RANDOM_CHARACTERS_CUSTOM_SET_MAX_BYTES, '\0');
+        randomCharactersExcluded.assign(AppConfig::RANDOM_CHARACTERS_EXCLUDED_MAX_BYTES, '\0');
     }
 
     OutputSettings(const OutputSettings&) = default;
@@ -38,6 +40,8 @@ struct OutputSettings {
         Crypto::SecureClearVector(listSeparator);
         Crypto::SecureClearVector(diceNotation);
         Crypto::SecureClearVector(nanoIdCustomAlphabet);
+        Crypto::SecureClearVector(randomCharactersCustomSet);
+        Crypto::SecureClearVector(randomCharactersExcluded);
     }
 
     int outputFormat = FORMAT_DECIMAL;
@@ -55,6 +59,10 @@ struct OutputSettings {
     bool includeLowercase = true;
     bool includeSpecial = false;
     std::array<int, CHARACTER_CATEGORY_COUNT> randomCharactersMinimums{};
+    bool randomCharactersUseCustomSet = false;
+    std::vector<char> randomCharactersCustomSet;
+    bool randomCharactersExcludeLookAlikes = false;
+    std::vector<char> randomCharactersExcluded;
     int rawDataAmount = 256;
     int rawDataUnit = RAW_DATA_UNIT_BITS;
     int rawDataEncoding = 0;
@@ -105,6 +113,7 @@ struct OutputSettings {
     int passphraseWordList = WORD_LIST_NORDPASS;
     int passphraseWordCount = 6;
     int passphraseNumberCount = 0;
+    int passphraseCase = PASSPHRASE_LOWERCASE;
     std::vector<char> passphraseSeparator;
 
     std::vector<char> oneTimePadMessage;

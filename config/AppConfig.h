@@ -15,6 +15,9 @@ namespace AppConfig {
     constexpr int RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS = 512;
     constexpr size_t RANDOM_CHARACTERS_MINIMUM_DRAWS_PER_ITEM = 4;
     constexpr unsigned RANDOM_CHARACTERS_MINIMUM_MAX_RETRIES = 16;
+    constexpr size_t RANDOM_CHARACTERS_CUSTOM_SET_MAX_BYTES = 128;
+    constexpr size_t RANDOM_CHARACTERS_EXCLUDED_MAX_BYTES = 128;
+    constexpr size_t RANDOM_CHARACTERS_MIN_POOL_SIZE = 2;
 
     constexpr int RAW_DATA_MIN_AMOUNT = 1;
     constexpr int RAW_DATA_MAX_AMOUNT = INT_MAX;

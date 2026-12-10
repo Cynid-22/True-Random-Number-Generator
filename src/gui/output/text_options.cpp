@@ -7,6 +7,8 @@
 #include "imgui.h"
 #include <algorithm>
 #include <array>
+#include <cfloat>
+#include <cmath>
 #include <numeric>
 #include <string>
 
@@ -14,6 +16,7 @@ static constexpr float CHARACTER_MINIMUM_SLIDER_MIN_WIDTH = 110.0f;
 static constexpr float CHARACTER_MINIMUM_SLIDER_MAX_WIDTH = 230.0f;
 static constexpr int NO_CATEGORY = -1;
 static constexpr double STRENGTH_UNAVAILABLE = -1.0;
+static constexpr float EXCLUDED_INPUT_WIDTH = 150.0f;
 
 static bool &IncludeFlag(int category) {
   switch (category) {
@@ -135,7 +138,11 @@ static double CachedMinimumsBits(const CSPRNG::CharacterRules &rules,
   static bool cached = false;
   const bool sameRules = cached && rules.length == cachedRules.length &&
                          rules.included == cachedRules.included &&
-                         rules.minimums == cachedRules.minimums;
+                         rules.minimums == cachedRules.minimums &&
+                         rules.useCustomSet == cachedRules.useCustomSet &&
+                         rules.customSet == cachedRules.customSet &&
+                         rules.excludeLookAlikes == cachedRules.excludeLookAlikes &&
+                         rules.excluded == cachedRules.excluded;
   if (!sameRules && !settingsBeingEdited) {
     try {
       cachedBits = CSPRNG::CharacterMinimumsSampler(rules).Bits();
@@ -154,7 +161,8 @@ static double CachedMinimumsBits(const CSPRNG::CharacterRules &rules,
 static void RenderCharacterMinimumsStrength(bool settingsBeingEdited) {
   const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
   const bool minimumsApply = CSPRNG::CharacterMinimumsApplyToLength(rules.length);
-  if (minimumsApply && !CSPRNG::HasCharacterMinimums(rules))
+  if ((minimumsApply && !CSPRNG::HasCharacterMinimums(rules)) ||
+      !CSPRNG::CharacterPoolError(rules).empty())
     return;
 
   ImGui::TableNextRow();
@@ -182,19 +190,41 @@ static void RenderCharacterMinimumsStrength(bool settingsBeingEdited) {
                      bits, removedBits);
 }
 
-bool RenderRandomCharactersOptions() {
-  bool changed = false;
+static void StartCustomSetFromTickedSets() {
+  std::vector<char> &buffer = g_state.randomCharactersCustomSet;
+  if (buffer.empty() || buffer[0] != '\0')
+    return;
+  CSPRNG::CharacterRules tickedSets = CSPRNG::CharacterRulesOf(g_state);
+  tickedSets.useCustomSet = false;
+  tickedSets.excludeLookAlikes = false;
+  tickedSets.excluded.clear();
+  const std::string characters = CSPRNG::CharacterPool(tickedSets);
+  const size_t length = std::min(characters.size(), buffer.size() - 1);
+  std::copy(characters.begin(), characters.begin() + length, buffer.begin());
+}
 
-  BeginOptionRow("Length:");
-  ImGui::SetNextItemWidth(230);
-  if (ImGui::InputInt("##CustomLen", &g_state.randomCharactersLength)) {
+static bool RenderCharacterSourceRow() {
+  bool changed = false;
+  BeginOptionRow("Pick from:");
+  if (ImGui::RadioButton("Standard sets", !g_state.randomCharactersUseCustomSet)) {
+    g_state.randomCharactersUseCustomSet = false;
     changed = true;
   }
-  const bool lengthBeingEdited = ImGui::IsItemActive();
-  g_state.randomCharactersLength = std::clamp(g_state.randomCharactersLength,
-                                              AppConfig::RANDOM_CHARACTERS_MIN_LENGTH,
-                                              AppConfig::RANDOM_CHARACTERS_MAX_LENGTH);
+  ImGui::SameLine();
+  if (ImGui::RadioButton("Custom set", g_state.randomCharactersUseCustomSet)) {
+    if (!g_state.randomCharactersUseCustomSet)
+      StartCustomSetFromTickedSets();
+    g_state.randomCharactersUseCustomSet = true;
+    changed = true;
+  }
+  HelpMarker("Standard sets: tick 0-9, A-Z, a-z and Special, with optional "
+             "minimums.\nCustom set: type the exact characters to pick from, "
+             "each once\n(printable ASCII, no spaces). Minimums are off.");
+  return changed;
+}
 
+static bool RenderStandardSetsRow() {
+  bool changed = false;
   BeginOptionRow("Include:");
   if (ImGui::Checkbox("0-9", &g_state.includeNumbers))
     changed = true;
@@ -209,11 +239,98 @@ bool RenderRandomCharactersOptions() {
     changed = true;
   ImGui::SameLine();
   ImGui::TextDisabled("%s", "(!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~)");
+  return changed;
+}
 
-  bool sliderBeingDragged = false;
-  if (RenderCharacterMinimums(lengthBeingEdited, sliderBeingDragged))
+static bool RenderCustomSetRow() {
+  BeginOptionRow("Custom set:");
+  ImGui::SetNextItemWidth(-FLT_MIN);
+  return ImGui::InputText("##CustomCharacterSet",
+                          g_state.randomCharactersCustomSet.data(),
+                          g_state.randomCharactersCustomSet.size(),
+                          ImGuiInputTextFlags_CharsNoBlank);
+}
+
+static std::string LookAlikeCheckboxLabel() {
+  std::string label = "Look-alikes (";
+  for (const char *character = CSPRNG::LookAlikeCharacters(); *character != '\0';
+       character++) {
+    if (character != CSPRNG::LookAlikeCharacters())
+      label += ' ';
+    label += *character;
+  }
+  return label + ")##ExcludeLookAlikes";
+}
+
+static bool RenderExcludeRow() {
+  bool changed = false;
+  BeginOptionRow("Exclude:");
+  static const std::string lookAlikeLabel = LookAlikeCheckboxLabel();
+  if (ImGui::Checkbox(lookAlikeLabel.c_str(),
+                      &g_state.randomCharactersExcludeLookAlikes))
     changed = true;
-  RenderCharacterMinimumsStrength(lengthBeingEdited || sliderBeingDragged);
+  ImGui::SameLine();
+  ImGui::TextUnformatted("Also:");
+  ImGui::SameLine();
+  ImGui::SetNextItemWidth(EXCLUDED_INPUT_WIDTH);
+  if (ImGui::InputTextWithHint("##ExcludedCharacters", "characters to leave out",
+                               g_state.randomCharactersExcluded.data(),
+                               g_state.randomCharactersExcluded.size(),
+                               ImGuiInputTextFlags_CharsNoBlank))
+    changed = true;
+  HelpMarker("These characters are never picked, whichever sets are in use.\n"
+             "Type each one to leave out, for example {}[]|`'\" for passwords\n"
+             "that must be typed or read aloud.");
+  return changed;
+}
+
+static void RenderCharacterPool() {
+  const CSPRNG::CharacterRules rules = CSPRNG::CharacterRulesOf(g_state);
+  if (!CSPRNG::CharacterPoolIsCustomized(rules))
+    return;
+  BeginOptionRow("Pool:", false);
+  const std::string error = CSPRNG::CharacterPoolError(rules);
+  if (!error.empty()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, UiColor::Warning);
+    ImGui::TextWrapped("%s", error.c_str());
+    ImGui::PopStyleColor();
+    return;
+  }
+  const std::string pool = CSPRNG::CharacterPool(rules);
+  ImGui::TextDisabled("%llu characters, %.2f bits each:",
+                      (unsigned long long)pool.size(),
+                      std::log2(static_cast<double>(pool.size())));
+  ImGui::SameLine();
+  ImGui::TextWrapped("%s", pool.c_str());
+}
+
+bool RenderRandomCharactersOptions() {
+  bool changed = false;
+
+  BeginOptionRow("Length:");
+  ImGui::SetNextItemWidth(230);
+  if (ImGui::InputInt("##CustomLen", &g_state.randomCharactersLength)) {
+    changed = true;
+  }
+  const bool lengthBeingEdited = ImGui::IsItemActive();
+  g_state.randomCharactersLength = std::clamp(g_state.randomCharactersLength,
+                                              AppConfig::RANDOM_CHARACTERS_MIN_LENGTH,
+                                              AppConfig::RANDOM_CHARACTERS_MAX_LENGTH);
+
+  changed |= RenderCharacterSourceRow();
+  if (g_state.randomCharactersUseCustomSet)
+    changed |= RenderCustomSetRow();
+  else
+    changed |= RenderStandardSetsRow();
+  changed |= RenderExcludeRow();
+  RenderCharacterPool();
+
+  if (!g_state.randomCharactersUseCustomSet) {
+    bool sliderBeingDragged = false;
+    if (RenderCharacterMinimums(lengthBeingEdited, sliderBeingDragged))
+      changed = true;
+    RenderCharacterMinimumsStrength(lengthBeingEdited || sliderBeingDragged);
+  }
 
   return changed;
 }
@@ -390,6 +507,18 @@ static void RenderNumberWarning() {
   ImGui::PopStyleColor();
 }
 
+static bool PassphraseCanContain(const WordLists::WordList &wordList, char character) {
+  const unsigned char code = static_cast<unsigned char>(character);
+  const unsigned char caseOffset = 'a' - 'A';
+  if (code >= 'A' && code <= 'Z')
+    return g_state.passphraseCase != PASSPHRASE_LOWERCASE &&
+           (wordList.usesCharacter[code] || wordList.usesCharacter[code + caseOffset]);
+  if (code >= 'a' && code <= 'z')
+    return g_state.passphraseCase != PASSPHRASE_UPPERCASE &&
+           (wordList.usesCharacter[code] || wordList.usesCharacter[code - caseOffset]);
+  return wordList.usesCharacter[code];
+}
+
 static void RenderSeparatorWarning() {
   const WordLists::WordList &wordList = SelectedWordList();
   if (!wordList.IsUsable() || wordList.noWordStartsAnother)
@@ -398,7 +527,7 @@ static void RenderSeparatorWarning() {
   const char *separator = g_state.passphraseSeparator.data();
   char sharedCharacter = '\0';
   for (const char *character = separator; *character != '\0'; character++) {
-    if (wordList.usesCharacter[static_cast<unsigned char>(*character)]) {
+    if (PassphraseCanContain(wordList, *character)) {
       sharedCharacter = *character;
       break;
     }
@@ -461,6 +590,19 @@ bool RenderPassphraseOptions() {
   ImGui::SetNextItemWidth(150);
   ImGui::InputText("##Separator", g_state.passphraseSeparator.data(),
                    g_state.passphraseSeparator.size());
+
+  BeginOptionRow("Case:");
+  for (int letterCase = 0; letterCase < PASSPHRASE_CASE_COUNT; letterCase++) {
+    if (letterCase > 0)
+      ImGui::SameLine();
+    if (ImGui::RadioButton(CSPRNG::PassphraseCaseName(letterCase),
+                           g_state.passphraseCase == letterCase)) {
+      g_state.passphraseCase = letterCase;
+      changed = true;
+    }
+  }
+  HelpMarker("Every word list is lowercase, so each case gives the same\n"
+             "number of passphrases and the same bits.");
 
   RenderPassphraseStrength();
   RenderSeparatorWarning();

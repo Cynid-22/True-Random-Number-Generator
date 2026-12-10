@@ -5,8 +5,10 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <numeric>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <windows.h>
 
@@ -17,6 +19,9 @@ namespace CharacterMinimumsInternal {
 constexpr const char *CATEGORY_CHARACTERS[CHARACTER_CATEGORY_COUNT] = {
     "0123456789", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz",
     "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"};
+constexpr const char *CATEGORY_NAMES[CHARACTER_CATEGORY_COUNT] = {
+    "0-9", "A-Z", "a-z", "Special"};
+constexpr const char *LOOK_ALIKE_CHARACTERS = "0Oo1lI5S";
 constexpr int MAX_LENGTH = AppConfig::RANDOM_CHARACTERS_MAX_LENGTH_WITH_MINIMUMS;
 constexpr size_t MAX_BITS_PER_CHARACTER = 7;
 constexpr size_t MAX_CHARACTER_SET_SIZE = 94;
@@ -215,13 +220,32 @@ struct CharacterGroup {
   uint32_t Size() const { return static_cast<uint32_t>(characterIndices.size()); }
 };
 
+static bool IsPrintableWithoutSpace(char character) {
+  const unsigned char code = static_cast<unsigned char>(character);
+  return code > ' ' && code < 0x7F;
+}
+
+static bool AllPrintableWithoutSpace(const std::string &characters) {
+  return std::all_of(characters.begin(), characters.end(), IsPrintableWithoutSpace);
+}
+
+static bool IsExcluded(const CharacterRules &rules, char character) {
+  return (rules.excludeLookAlikes &&
+          std::string_view(LOOK_ALIKE_CHARACTERS).find(character) !=
+              std::string_view::npos) ||
+         rules.excluded.find(character) != std::string::npos;
+}
+
+static std::string WithoutExcluded(const CharacterRules &rules,
+                                   std::string_view characters) {
+  std::string kept;
+  std::copy_if(characters.begin(), characters.end(), std::back_inserter(kept),
+               [&rules](char character) { return !IsExcluded(rules, character); });
+  return kept;
+}
+
 static size_t CharacterSetSize(const CharacterRules &rules) {
-  size_t size = 0;
-  for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++) {
-    if (rules.included[category])
-      size += strlen(CATEGORY_CHARACTERS[category]);
-  }
-  return size;
+  return CharacterPool(rules).size();
 }
 
 static void AdvanceBinomialTerm(BigUnsigned &term, int slots, int taken,
@@ -389,12 +413,71 @@ const char *CharacterCategoryCharacters(int category) {
   return CharacterMinimumsInternal::CATEGORY_CHARACTERS[category];
 }
 
+const char *LookAlikeCharacters() {
+  return CharacterMinimumsInternal::LOOK_ALIKE_CHARACTERS;
+}
+
+bool CharacterPoolIsCustomized(const CharacterRules &rules) {
+  return rules.useCustomSet || rules.excludeLookAlikes || !rules.excluded.empty();
+}
+
+std::string CategoryCharacters(const CharacterRules &rules, int category) {
+  if (category < 0 || category >= CHARACTER_CATEGORY_COUNT ||
+      rules.useCustomSet || !rules.included[category])
+    return "";
+  return CharacterMinimumsInternal::WithoutExcluded(
+      rules, CharacterMinimumsInternal::CATEGORY_CHARACTERS[category]);
+}
+
+std::string CharacterPool(const CharacterRules &rules) {
+  if (rules.useCustomSet)
+    return CharacterMinimumsInternal::WithoutExcluded(rules, rules.customSet);
+  std::string pool;
+  for (int category = 0; category < CHARACTER_CATEGORY_COUNT; category++)
+    pool += CategoryCharacters(rules, category);
+  return pool;
+}
+
+std::string CharacterPoolError(const CharacterRules &rules) {
+  using CharacterMinimumsInternal::AllPrintableWithoutSpace;
+  const std::string minimumPoolSize =
+      std::to_string(AppConfig::RANDOM_CHARACTERS_MIN_POOL_SIZE);
+  if (!AllPrintableWithoutSpace(rules.excluded))
+    return "Excluded characters can only be printable ASCII, without spaces.";
+  if (rules.useCustomSet) {
+    if (!AllPrintableWithoutSpace(rules.customSet))
+      return "The custom set can only use printable ASCII characters, without "
+             "spaces.";
+    for (size_t i = 0; i < rules.customSet.size(); i++) {
+      if (rules.customSet.find(rules.customSet[i]) < i)
+        return std::string("The custom set has \"") + rules.customSet[i] +
+               "\" more than once. Each character can appear only once.";
+    }
+    if (rules.customSet.size() < AppConfig::RANDOM_CHARACTERS_MIN_POOL_SIZE)
+      return "The custom set needs at least " + minimumPoolSize +
+             " different characters.";
+  } else if (std::none_of(rules.included.begin(), rules.included.end(),
+                          [](bool included) { return included; })) {
+    return "Select at least one character set (0-9, A-Z, a-z or Special).";
+  }
+  if (CharacterPool(rules).size() < AppConfig::RANDOM_CHARACTERS_MIN_POOL_SIZE)
+    return "Fewer than " + minimumPoolSize +
+           " characters are left after the exclusions.";
+  return "";
+}
+
 CharacterRules CharacterRulesOf(const OutputSettings &settings) {
   CharacterRules rules;
   rules.length = settings.randomCharactersLength;
   rules.included = {settings.includeNumbers, settings.includeUppercase,
                     settings.includeLowercase, settings.includeSpecial};
   rules.minimums = settings.randomCharactersMinimums;
+  rules.useCustomSet = settings.randomCharactersUseCustomSet;
+  const std::vector<char> &customSet = settings.randomCharactersCustomSet;
+  rules.customSet.assign(customSet.data(), strnlen(customSet.data(), customSet.size()));
+  rules.excludeLookAlikes = settings.randomCharactersExcludeLookAlikes;
+  const std::vector<char> &excluded = settings.randomCharactersExcluded;
+  rules.excluded.assign(excluded.data(), strnlen(excluded.data(), excluded.size()));
   return rules;
 }
 
@@ -403,7 +486,7 @@ bool CharacterMinimumsApplyToLength(int length) {
 }
 
 int EffectiveMinimum(const CharacterRules &rules, int category) {
-  if (category < 0 || category >= CHARACTER_CATEGORY_COUNT ||
+  if (category < 0 || category >= CHARACTER_CATEGORY_COUNT || rules.useCustomSet ||
       !rules.included[category] || !CharacterMinimumsApplyToLength(rules.length))
     return 0;
   return rules.minimums[category];
@@ -418,8 +501,9 @@ bool HasCharacterMinimums(const CharacterRules &rules) {
 }
 
 std::string CharacterRulesError(const CharacterRules &rules) {
-  if (CharacterMinimumsInternal::CharacterSetSize(rules) == 0)
-    return "Select at least one character set (0-9, A-Z, a-z or Special).";
+  const std::string poolError = CharacterPoolError(rules);
+  if (!poolError.empty())
+    return poolError;
   if (!HasCharacterMinimums(rules))
     return "";
   long long minimumTotal = 0;
@@ -427,6 +511,10 @@ std::string CharacterRulesError(const CharacterRules &rules) {
     const int minimum = EffectiveMinimum(rules, category);
     if (minimum < 0)
       return "Minimum counts cannot be negative.";
+    if (minimum > 0 && CategoryCharacters(rules, category).empty())
+      return std::string("Every ") +
+             CharacterMinimumsInternal::CATEGORY_NAMES[category] +
+             " character is excluded, so its minimum can't be met.";
     minimumTotal += minimum;
   }
   if (rules.length < 1)
@@ -463,6 +551,8 @@ CharacterMinimumsSampler::CharacterMinimumsSampler(const CharacterRules &rules) 
     throw std::invalid_argument(error);
   if (rules.length < 1 || rules.length > CharacterMinimumsInternal::MAX_LENGTH)
     throw std::invalid_argument("Random Characters: unsupported length.");
+  if (rules.useCustomSet)
+    throw std::invalid_argument("Random Characters: minimums need the standard sets.");
 
   auto tables = std::make_unique<Tables>();
   tables->length = rules.length;
@@ -474,11 +564,10 @@ CharacterMinimumsSampler::CharacterMinimumsSampler(const CharacterRules &rules) 
     CharacterGroup restricted;
     restricted.minimum = minimum;
     CharacterGroup &target = minimum > 0 ? restricted : unrestricted;
-    for (const char *character = CharacterCategoryCharacters(category);
-         *character != '\0'; character++) {
+    for (char character : CategoryCharacters(rules, category)) {
       target.characterIndices.push_back(
           static_cast<uint8_t>(tables->characterSet.size()));
-      tables->characterSet.push_back(*character);
+      tables->characterSet.push_back(character);
     }
     if (minimum > 0)
       tables->groups.push_back(std::move(restricted));

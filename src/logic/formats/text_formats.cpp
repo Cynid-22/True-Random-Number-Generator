@@ -10,25 +10,17 @@
 
 namespace CSPRNG {
 
+static constexpr size_t MAX_INDEXABLE_SET_SIZE = 256;
+
 std::vector<char> GenerateRandomCharacters(const std::vector<uint8_t> &randomBytes,
-                                           int length, bool includeNumbers,
-                                           bool includeUppercase,
-                                           bool includeLowercase,
-                                           bool includeSpecial,
+                                           int length,
+                                           const std::string &characterSet,
                                            std::vector<uint8_t> &binaryValue) {
   binaryValue.clear();
-  std::string characterSet;
-  if (includeNumbers)
-    characterSet += CharacterCategoryCharacters(CHARACTER_NUMBERS);
-  if (includeUppercase)
-    characterSet += CharacterCategoryCharacters(CHARACTER_UPPERCASE);
-  if (includeLowercase)
-    characterSet += CharacterCategoryCharacters(CHARACTER_LOWERCASE);
-  if (includeSpecial)
-    characterSet += CharacterCategoryCharacters(CHARACTER_SPECIAL);
-
   if (characterSet.empty() || randomBytes.empty() || length <= 0)
     return {};
+  if (characterSet.size() > MAX_INDEXABLE_SET_SIZE)
+    throw std::invalid_argument("Random Characters: the character set is too large.");
 
   std::vector<char> result;
   result.reserve(length);
@@ -74,6 +66,17 @@ std::vector<char> GenerateRandomCharacters(const std::vector<uint8_t> &randomByt
 }
 
 static constexpr uint32_t THREE_BYTE_DRAW_RANGE = 1u << 24;
+static constexpr char ASCII_CASE_OFFSET = 'a' - 'A';
+
+static char InPassphraseCase(char character, int letterCase, bool firstOfWord) {
+  const bool upper = letterCase == PASSPHRASE_UPPERCASE ||
+                     (letterCase == PASSPHRASE_TITLE_CASE && firstOfWord);
+  if (upper && character >= 'a' && character <= 'z')
+    return static_cast<char>(character - ASCII_CASE_OFFSET);
+  if (!upper && character >= 'A' && character <= 'Z')
+    return static_cast<char>(character + ASCII_CASE_OFFSET);
+  return character;
+}
 static constexpr uint32_t DIGIT_COUNT = 10;
 static constexpr char NO_NUMBER_IN_SLOT = '\0';
 static constexpr uint8_t NO_NUMBER_IN_SLOT_BYTE = 0xFF;
@@ -98,6 +101,17 @@ static uint32_t DrawBelow(const std::vector<uint8_t> &randomBytes,
     byteIndex += 3;
   } while (draw >= acceptBelow);
   return draw % range;
+}
+
+const char *PassphraseCaseName(int letterCase) {
+  switch (letterCase) {
+  case PASSPHRASE_TITLE_CASE:
+    return "Title Case";
+  case PASSPHRASE_UPPERCASE:
+    return "UPPERCASE";
+  default:
+    return "lowercase";
+  }
 }
 
 double PassphraseNumberBits(int wordCount, int numberCount) {
@@ -126,6 +140,7 @@ int FewestPassphraseNumbersForMostBits(int wordCount) {
 std::vector<char> GeneratePassphrase(const std::vector<uint8_t> &randomBytes,
                                      int wordCount, int numberCount,
                                      const std::string &separator,
+                                     int letterCase,
                                      const std::vector<std::string> &wordList,
                                      std::vector<uint8_t> &binaryValue) {
   binaryValue.clear();
@@ -200,7 +215,8 @@ std::vector<char> GeneratePassphrase(const std::vector<uint8_t> &randomBytes,
       if (numberCount > 0 && numberInSlot[slotBefore] != NO_NUMBER_IN_SLOT)
         passphrase.push_back(numberInSlot[slotBefore]);
       const std::string &word = wordList[wordIndices[i]];
-      passphrase.insert(passphrase.end(), word.begin(), word.end());
+      for (size_t j = 0; j < word.size(); j++)
+        passphrase.push_back(InPassphraseCase(word[j], letterCase, j == 0));
       if (numberCount > 0 && numberInSlot[slotBefore + 1] != NO_NUMBER_IN_SLOT)
         passphrase.push_back(numberInSlot[slotBefore + 1]);
     }

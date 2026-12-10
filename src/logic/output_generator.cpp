@@ -281,6 +281,7 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
           : std::string();
 
   std::optional<CharacterMinimumsSampler> minimumsSampler;
+  std::string characterPool;
   if (format == FORMAT_RANDOM_CHARACTERS) {
     const CharacterRules rules = CharacterRulesOf(settings);
     const std::string rulesError = CharacterRulesError(rules);
@@ -288,6 +289,7 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
       result.errorMessage = rulesError;
       return false;
     }
+    characterPool = CharacterPool(rules);
     if (HasCharacterMinimums(rules))
       minimumsSampler.emplace(rules);
   }
@@ -361,10 +363,7 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
     case FORMAT_RANDOM_CHARACTERS: {
       if (!minimumsSampler) {
         item = GenerateRandomCharacters(itemBytes, settings.randomCharactersLength,
-                                        settings.includeNumbers,
-                                        settings.includeUppercase,
-                                        settings.includeLowercase,
-                                        settings.includeSpecial, itemBinary);
+                                        characterPool, itemBinary);
         break;
       }
       bool allDrawsRejected = false;
@@ -400,7 +399,8 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
     case FORMAT_PASSPHRASE:
       item = GeneratePassphrase(itemBytes, settings.passphraseWordCount,
                                 settings.passphraseNumberCount, separator,
-                                wordList.words, itemBinary);
+                                settings.passphraseCase, wordList.words,
+                                itemBinary);
       break;
 
     case FORMAT_UUID_V4:

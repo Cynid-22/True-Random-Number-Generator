@@ -144,6 +144,11 @@ void ResetOutputSettingsInAppState() {
     g_state.includeLowercase = true;
     g_state.includeSpecial = false;
     g_state.randomCharactersMinimums = {};
+    g_state.randomCharactersUseCustomSet = false;
+    SetBuffer(g_state.randomCharactersCustomSet, "");
+    g_state.randomCharactersExcludeLookAlikes = false;
+    SetBuffer(g_state.randomCharactersExcluded, "");
+    g_state.passphraseCase = PASSPHRASE_LOWERCASE;
     g_state.oneTimePadInputMode = ONE_TIME_PAD_TEXT_INPUT;
     g_state.oneTimePadMessageLength = 16;
     SetBuffer(g_state.listText, "");
@@ -361,6 +366,88 @@ TEST(PassphraseHasTheRequestedWordsAndNumbers) {
     }
     CHECK_EQ(digits, size_t(3));
     CHECK_EQ(unknownWords, size_t(0));
+}
+
+TEST(PassphraseCaseStylesEndToEnd) {
+    FeedFullMicrophoneStartup();
+    OutputSettings settings;
+    settings.outputFormat = FORMAT_PASSPHRASE;
+    settings.passphraseWordList = WORD_LIST_BIP39_ENGLISH;
+    settings.passphraseWordCount = 8;
+    SetBuffer(settings.passphraseSeparator, " ");
+    const WordLists::WordList& wordList = WordLists::Get(WORD_LIST_BIP39_ENGLISH);
+    const std::set<std::string> words(wordList.words.begin(), wordList.words.end());
+    const auto lowered = [](std::string token) {
+        std::transform(token.begin(), token.end(), token.begin(), [](char character) {
+            return character >= 'A' && character <= 'Z'
+                       ? static_cast<char>(character + ('a' - 'A'))
+                       : character;
+        });
+        return token;
+    };
+
+    settings.passphraseCase = PASSPHRASE_UPPERCASE;
+    const GenerationResult upper = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(upper.success);
+    for (const std::string& token : SplitAt(TextBeforeNull(upper.output), ' ')) {
+        CHECK(words.count(lowered(token)) == 1);
+        CHECK(std::none_of(token.begin(), token.end(),
+                           [](char character) { return character >= 'a' && character <= 'z'; }));
+    }
+
+    settings.passphraseCase = PASSPHRASE_TITLE_CASE;
+    const GenerationResult title = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(title.success);
+    const std::vector<std::string> tokens = SplitAt(TextBeforeNull(title.output), ' ');
+    CHECK_EQ(tokens.size(), size_t(8));
+    for (const std::string& token : tokens) {
+        CHECK(words.count(lowered(token)) == 1);
+        CHECK(!token.empty() && token.front() >= 'A' && token.front() <= 'Z');
+        CHECK(std::none_of(token.begin() + 1, token.end(),
+                           [](char character) { return character >= 'A' && character <= 'Z'; }));
+    }
+}
+
+TEST(RandomCharactersHonorExclusionsAndCustomSets) {
+    FeedFullMicrophoneStartup();
+    OutputSettings settings;
+    settings.outputFormat = FORMAT_RANDOM_CHARACTERS;
+    settings.randomCharactersLength = 64;
+    settings.outputQuantity = 20;
+    settings.includeSpecial = true;
+    settings.randomCharactersExcludeLookAlikes = true;
+    SetBuffer(settings.randomCharactersExcluded, "{}[]");
+    settings.randomCharactersMinimums = {2, 2, 2, 2};
+
+    const GenerationResult filtered = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(filtered.success);
+    const std::vector<std::string> lines = SplitAt(TextBeforeNull(filtered.output), '\n');
+    CHECK_EQ(lines.size(), size_t(20));
+    for (const std::string& line : lines) {
+        CHECK_EQ(line.size(), size_t(64));
+        CHECK(line.find_first_of("0Oo1lI5S{}[]") == std::string::npos);
+    }
+
+    settings.randomCharactersMinimums = {};
+    settings.outputQuantity = 1;
+    const GenerationResult noMinimums = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(noMinimums.success);
+    CHECK(TextBeforeNull(noMinimums.output).find_first_of("0Oo1lI5S{}[]") == std::string::npos);
+
+    settings.randomCharactersUseCustomSet = true;
+    SetBuffer(settings.randomCharactersCustomSet, "XYZ789");
+    SetBuffer(settings.randomCharactersExcluded, "9");
+    settings.randomCharactersMinimums = {64, 0, 0, 0};
+    const GenerationResult custom = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(custom.success);
+    const std::string customText = TextBeforeNull(custom.output);
+    CHECK_EQ(customText.size(), size_t(64));
+    CHECK(customText.find_first_not_of("XYZ78") == std::string::npos);
+
+    SetBuffer(settings.randomCharactersCustomSet, "XX");
+    const GenerationResult duplicate = CSPRNG::GenerateOutput(MICROPHONE_ONLY, settings);
+    CHECK(!duplicate.success);
+    CHECK(!duplicate.errorMessage.empty());
 }
 
 TEST(RawDataOutputMatchesItsLayoutInEveryEncoding) {
@@ -671,6 +758,15 @@ TEST(RequiredEntropyForEachFormat) {
     g_state.includeSpecial = true;
     g_state.outputQuantity = 2;
     CHECK(CloseTo(CalculateRequiredEntropy(), 200 * std::log2(94.0)));
+    g_state.randomCharactersExcludeLookAlikes = true;
+    SetBuffer(g_state.randomCharactersExcluded, "{}");
+    CHECK(CloseTo(CalculateRequiredEntropy(), 200 * std::log2(84.0)));
+    g_state.randomCharactersUseCustomSet = true;
+    SetBuffer(g_state.randomCharactersCustomSet, "abcdef");
+    CHECK(CloseTo(CalculateRequiredEntropy(), 200 * std::log2(6.0)));
+    g_state.randomCharactersUseCustomSet = false;
+    g_state.randomCharactersExcludeLookAlikes = false;
+    SetBuffer(g_state.randomCharactersExcluded, "");
 
     g_state.outputFormat = FORMAT_UUID_V4;
     g_state.outputQuantity = 10;
@@ -765,6 +861,42 @@ TEST(CapturedListSettingsNeverHoldTheItems) {
     const std::vector<OutputSetting> shuffle = CaptureOutputSettings();
     CHECK(FindSetting(shuffle, "quantity") == nullptr);
     CHECK(FindSetting(shuffle, "allowRepeats") == nullptr);
+
+    ResetOutputSettingsInAppState();
+}
+
+TEST(CharacterAndPassphraseOptionsAreExported) {
+    ResetOutputSettingsInAppState();
+    g_state.outputFormat = FORMAT_RANDOM_CHARACTERS;
+    const std::vector<OutputSetting> standard = CaptureOutputSettings();
+    const OutputSetting* lookAlikes = FindSetting(standard, "excludeLookAlikes");
+    CHECK(lookAlikes && lookAlikes->value == "false");
+    CHECK(FindSetting(standard, "numbers") != nullptr);
+    CHECK(FindSetting(standard, "excluded") == nullptr);
+    CHECK(FindSetting(standard, "characters") == nullptr);
+
+    g_state.randomCharactersExcludeLookAlikes = true;
+    SetBuffer(g_state.randomCharactersExcluded, "xyz");
+    g_state.includeUppercase = false;
+    g_state.includeLowercase = false;
+    const std::vector<OutputSetting> filtered = CaptureOutputSettings();
+    const OutputSetting* excluded = FindSetting(filtered, "excluded");
+    CHECK(excluded && excluded->value == "xyz" && excluded->isText);
+    const OutputSetting* characters = FindSetting(filtered, "characters");
+    CHECK(characters && characters->value == "2346789");
+
+    g_state.randomCharactersUseCustomSet = true;
+    SetBuffer(g_state.randomCharactersCustomSet, "ab#");
+    const std::vector<OutputSetting> custom = CaptureOutputSettings();
+    const OutputSetting* customSet = FindSetting(custom, "customSet");
+    CHECK(customSet && customSet->value == "ab#");
+    CHECK(FindSetting(custom, "numbers") == nullptr);
+
+    g_state.outputFormat = FORMAT_PASSPHRASE;
+    g_state.passphraseCase = PASSPHRASE_TITLE_CASE;
+    const OutputSetting* capitalization =
+        FindSetting(CaptureOutputSettings(), "capitalization");
+    CHECK(capitalization && capitalization->value == "Title Case");
 
     ResetOutputSettingsInAppState();
 }

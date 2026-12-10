@@ -128,6 +128,13 @@ enum PassphraseWordList : int {
     WORD_LIST_COUNT = 6
 };
 
+enum PassphraseCase : int {
+    PASSPHRASE_LOWERCASE = 0,
+    PASSPHRASE_TITLE_CASE = 1,
+    PASSPHRASE_UPPERCASE = 2,
+    PASSPHRASE_CASE_COUNT = 3
+};
+
 enum OneTimePadInput : int {
     ONE_TIME_PAD_NO_RESULT = -1,
     ONE_TIME_PAD_TEXT_INPUT = 0,
