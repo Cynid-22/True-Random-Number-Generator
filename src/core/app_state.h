@@ -77,6 +77,7 @@ struct AppState : OutputSettings {
     std::vector<char> generatedOutput;
     std::vector<uint8_t> generatedBinaryOutput;
     GeneratedOutputDetails generatedOutputDetails;
+    uint64_t generatedOutputRevision = 0;
     std::string generatedAtText = "";
     std::string generationTimeText = "";
 
@@ -138,6 +139,7 @@ struct AppState : OutputSettings {
         Crypto::SecureClearVector(generatedOutput);
         Crypto::SecureClearVector(generatedBinaryOutput);
         generatedOutputDetails = GeneratedOutputDetails();
+        generatedOutputRevision++;
     }
 
     void wipeOneTimePadResult() {

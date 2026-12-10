@@ -75,7 +75,7 @@ Releases published before the checksum and attestation were added have neither.
 3. **Monitor Progress**: Watch the bar fill, first to the 512 bits that seed the generator, then with the true random reserve against what the output draws. Next output shows TRUE RANDOM or PSEUDO-RANDOM, and after you generate, the output header shows the mode that made the output. Above Keystroke Preview, the Microphone level meter and the Clock Drift and CPU Jitter sample counts show those sources recording.
 4. **Configure Output**: Select the output format and its parameters in the Output tab.
 5. **Generate**: Click Generate when enough entropy is collected.
-6. **Copy or Export**: Copy puts the output on the clipboard, kept out of clipboard history and cleared after 60 seconds. File > Export Output (Ctrl+S) saves it to a file (see [Exporting](#exporting)).
+6. **Copy, QR Code or Export**: Copy puts the output on the clipboard, kept out of clipboard history and cleared after 60 seconds. QR Code shows one item at a time as a QR code, to scan with a phone without using the clipboard (see [QR Code](#qr-code)). File > Export Output (Ctrl+S) saves it to a file (see [Exporting](#exporting)).
 
 ---
 
@@ -279,6 +279,10 @@ The application enforces a **512-bit minimum** for all output generation, regard
 
 The TRNG window is kept out of screenshots, screen recordings, screen sharing and Windows Recall (`SetWindowDisplayAffinity`), so they keep no copy of a generated secret. Windows 10 version 2004 and later leave the window out; older versions show it as black. To take a screenshot of TRNG, tick **Options > Allow Screen Capture**; the status bar then shows "Screen capture allowed" until you untick it. If Windows refuses to hide the window, the status bar shows "Screen capture not blocked". A camera pointed at the screen, or a program with administrator rights, can still see it.
 
+### QR Code
+
+**QR Code**, next to Copy, moves a secret to a phone without the clipboard. It shows one item of the output at a time (arrows step through the items, without the list numbers) as a byte-mode QR code, drawn by TRNG itself in the same capture-protected window. TRNG picks the smallest version (1 to 40) that holds the item, then the strongest error correction that still fits that version. An item up to 2,953 bytes fits; a longer one shows its size instead. The code closes when you switch to another window, minimize TRNG, press Esc, generate again or clear the output, and the QR data is wiped when it closes. If screen capture is allowed or Windows refused to block it, the window says so under the code. Scan it only where no other camera can see the screen.
+
 ### Cryptographic Architecture
 
 ```
@@ -472,7 +476,7 @@ Builds `build/TRNG_tests.exe` from the program's own logic, entropy and crypto c
 - **Generation rules:** TRUE RANDOM output equal to reserve XOR HMAC_DRBG output with the used reserve wiped, the 16 KiB reserve reseeds, the bytes each format draws, the mode chosen from reserve coverage, each TRUE RANDOM output using its own reserve bits, the One-Time Pad refusing PSEUDO-RANDOM, cancelled, refused and too-large generations using nothing, the reserve seeding the generator when the ticked sources hold too little, and the required entropy shown for each format.
 - **Every output type end to end:** numbering and blank lines, Integer bounds (swapped and at the 64-bit limits), the ticked character sets, excluded characters and custom sets, passphrase words and numbers in each case, every Raw Data encoding's length and binary value, unique UUID v4s, ordered UUID v7s for every counter and increment length, NanoIDs from the chosen alphabet, ordered ULIDs, MAC addresses, secret keys and PEM private keys (one .json item per key), dice rolls, coin flips and multi-hand deals, P-521 keys below the curve order, a One-Time Pad that decrypts back to the message, and two outputs never being the same.
 - **Statistics:** chi-square and binomial checks that list picks (plain, weighted and without repeats), shuffles (every permutation and every position), integers, decimal digits, random characters (also with excluded characters, a custom set, and minimum counts, where small cases are counted by brute force and every possible password is checked to come out exactly once), passphrase words and numbers, One-Time Pad keys, Raw Data digits in every radix, dice faces (d6, d7, d20, dF, d%, rerolled faces), coin flips, dealt cards at every position and NanoID characters (alphabets of 10, 49, 65 and 94 characters) are uniform, that 3d6, 4d6 drop lowest, keep highest and lowest, reroll once, exploding dice and success counts match their exact distributions, and that Hex, Binary and UUID v4 carry every random bit and every free bit of fully random ULIDs and of MAC addresses is 1 half the time.
-- **Formats and exports:** rejection sampling in every format, the Raw Data encodings (RFC 4648, RFC 9285 and Base85 vectors), UUID v4 and v7, keys and nonces (the size of every algorithm, Hex, Base64 and JWK encodings, DES parity, P-256, P-384 and P-521 keys accepted from 1 to n-1 and refused at 0 and n, the RFC 8410 Ed25519 PEM example, encodings offered only where they fit), dice notation (every construct accepted, bad notation refused, the text of each construct, ranges, the 100,000-dice limit, the same rejection threshold as Integer Range), coin flips, card decks and deals, NanoID alphabets and their errors (the same digit draw as Raw Data Base 62, byte budgets, collision counts, topping up mid-ID), ULIDs (known values, text matching the bytes, batches in order when the clock stalls or goes back, overflow), MAC address styles, One-Time Pad keys, text and files and their exports, the embedded word lists (their sizes, a SHA-512 of each list's words, and no capitals, so every passphrase case keeps the bits), passphrase case styles, the character pool (look-alikes, excluded characters, custom sets and their errors, minimums counted over the characters left), CSV and JSON escaping (including the formula escape for generated text and plain Integer numbers), numbered and joined list exports, and list settings in JSON never holding the items.
+- **Formats and exports:** rejection sampling in every format, the Raw Data encodings (RFC 4648, RFC 9285 and Base85 vectors), UUID v4 and v7, keys and nonces (the size of every algorithm, Hex, Base64 and JWK encodings, DES parity, P-256, P-384 and P-521 keys accepted from 1 to n-1 and refused at 0 and n, the RFC 8410 Ed25519 PEM example, encodings offered only where they fit), dice notation (every construct accepted, bad notation refused, the text of each construct, ranges, the 100,000-dice limit, the same rejection threshold as Integer Range), coin flips, card decks and deals, NanoID alphabets and their errors (the same digit draw as Raw Data Base 62, byte budgets, collision counts, topping up mid-ID), ULIDs (known values, text matching the bytes, batches in order when the clock stalls or goes back, overflow), MAC address styles, One-Time Pad keys, text and files and their exports, the embedded word lists (their sizes, a SHA-512 of each list's words, and no capitals, so every passphrase case keeps the bits), passphrase case styles, the character pool (look-alikes, excluded characters, custom sets and their errors, minimums counted over the characters left), QR codes (two known symbols, the codeword, block and capacity tables of every version and level, format and version bits, alignment positions, and symbols of 0 to 2,953 bytes read back through their format bits, Reed-Solomon checks and data bits), CSV and JSON escaping (including the formula escape for generated text and plain Integer numbers), numbered and joined list exports and QR items, and list settings in JSON never holding the items.
 - **Lists:** splitting at lines and separators with trimming (with edge cases and property checks over hundreds of generated lists), the natural sort order (and that it is a total order and the sort is stable), removing items and duplicates without changing the rest of the text or joining lines, joining and splitting again, weighted picks with and without repeats and around zero weights, the Fisher-Yates shuffle, the bytes and bits each list output draws, every list error message, list errors using no entropy, the binary indices of a pick, the reserve a pick uses, in-place and joined shuffles, and the CSV formula escape.
 
 </details>
@@ -522,7 +526,8 @@ TRNG/
 │   │   ├── sample_export.h/.cpp  # Tools > Sample Export (test build only)
 │   │   ├── sources/          # Input tab: source list, collection pad
 │   │   └── output/           # Output type selector, per-format options,
-│   │                         # background generation, result panel
+│   │                         # background generation, result panel,
+│   │                         # QR code view
 │   ├── logic/
 │   │   ├── logic.h/.cpp      # Entropy requirement
 │   │   ├── word_lists.h/.cpp # Embedded passphrase word lists
@@ -533,7 +538,8 @@ TRNG/
 │   │   ├── list_input.h/.cpp        # List box settings, weights and input errors
 │   │   └── formats/          # Number, text, Raw Data, UUID, ULID, NanoID,
 │   │                         # MAC address, keys and nonces,
-│   │                         # dice, coins and cards, One-Time Pad, lists
+│   │                         # dice, coins and cards, One-Time Pad, lists,
+│   │                         # QR code encoder
 │   ├── crypto/               # SHA-512, HMAC, HMAC_DRBG, Toeplitz extractor
 │   │                         # and its public seed, launch self-tests
 │   ├── entropy/              # Entropy collectors, pool and true random

@@ -7,4 +7,6 @@ void SetCaptureProtectedWindow(HWND window);
 
 bool SetScreenCaptureAllowed(bool allowed);
 
+bool IsProtectedWindowInForeground();
+
 }

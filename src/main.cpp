@@ -6,6 +6,7 @@
 #include "crypto/self_test.h"
 #include "gui/gui.h"
 #include "gui/output/generation_task.h"
+#include "gui/output/qr_code_view.h"
 #include "logic/word_lists.h"
 #include "gui/widgets.h"
 #include "platform/dx11.h"
@@ -229,6 +230,7 @@ static void WipeSensitiveState() {
     Crypto::SecureClearVector(g_state.listText);
     g_state.listItemWeights.clear();
 
+    WipeQrCodeView();
     WipeAndRelease(g_state.generatedOutput);
     WipeAndRelease(g_state.generatedBinaryOutput);
 
@@ -250,6 +252,7 @@ static void WipeForSessionEnd() {
     g_state.listItemWeights.clear();
     g_state.listRevision++;
     g_state.wipeGeneratedOutput();
+    WipeQrCodeView();
     Crypto::SecureClearVector(g_state.keystrokePreview);
 
     WipeTextInputBuffers();

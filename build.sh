@@ -75,6 +75,7 @@ if ! g++ -std=c++17 -O2 -s -mwindows \
     src/gui/output/generation_task.cpp \
     src/gui/output/output_result.cpp \
     src/gui/output/one_time_pad_result.cpp \
+    src/gui/output/qr_code_view.cpp \
     src/logic/logic.cpp \
     src/logic/csprng.cpp \
     src/logic/output_generator.cpp \
@@ -92,6 +93,7 @@ if ! g++ -std=c++17 -O2 -s -mwindows \
     src/logic/formats/card_formats.cpp \
     src/logic/formats/one_time_pad_format.cpp \
     src/logic/formats/list_formats.cpp \
+    src/logic/formats/qr_code.cpp \
     src/platform/dx11.cpp \
     src/platform/unicode_path.cpp \
     src/platform/secure_clipboard.cpp \

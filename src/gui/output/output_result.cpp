@@ -12,11 +12,14 @@
 #include "../widgets.h"
 #include "generation_task.h"
 #include "one_time_pad_result.h"
+#include "qr_code_view.h"
 #include "imgui.h"
 #include <algorithm>
 #include <string>
 
 static const int OUTPUT_BOX_MIN_LINES = 6;
+static const float RESULT_BUTTON_MIN_WIDTH = 80.0f;
+static const char QR_CODE_BUTTON_LABEL[] = "QR Code";
 
 static void RenderGeneratedOutputMode() {
   const std::string &mode = g_state.generatedOutputDetails.securityMode;
@@ -224,6 +227,22 @@ static void RenderCopyAndClearButtons() {
 
   ImGui::SameLine();
 
+  const bool canShowQrCode = CanShowQrCode();
+  if (!canShowQrCode)
+    ImGui::BeginDisabled();
+  const float qrCodeButtonWidth =
+      std::max(RESULT_BUTTON_MIN_WIDTH,
+               ImGui::CalcTextSize(QR_CODE_BUTTON_LABEL).x +
+                   ImGui::GetStyle().FramePadding.x * 2);
+  if (ImGui::Button(QR_CODE_BUTTON_LABEL, ImVec2(qrCodeButtonWidth, 0)))
+    RequestQrCodeView();
+  ImGui::SetItemTooltip("Show an item as a QR code to scan with a phone, "
+                        "without the clipboard.");
+  if (!canShowQrCode)
+    ImGui::EndDisabled();
+
+  ImGui::SameLine();
+
   const bool canClear = (hasOutput || g_state.hasOneTimePadResult()) &&
                         !IsGenerationRunning();
   if (!canClear)
@@ -277,4 +296,5 @@ void RenderOutputSection() {
   RenderOutputHeader();
   RenderOutputText();
   RenderOutputFooter();
+  RenderQrCodeView();
 }

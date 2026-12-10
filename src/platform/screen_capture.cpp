@@ -19,4 +19,9 @@ bool SetScreenCaptureAllowed(bool allowed) {
          SetWindowDisplayAffinity(s_protectedWindow, WDA_MONITOR);
 }
 
+bool IsProtectedWindowInForeground() {
+  return s_protectedWindow && GetForegroundWindow() == s_protectedWindow &&
+         !IsIconic(s_protectedWindow);
+}
+
 }
