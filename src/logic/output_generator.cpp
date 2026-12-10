@@ -7,6 +7,7 @@
 #include "formats/cancellation.h"
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/date_color_formats.h"
 #include "formats/dice_formats.h"
 #include "formats/identifier_formats.h"
 #include "formats/item_layout.h"
@@ -133,6 +134,12 @@ static size_t CalculateBytesPerItem(const OutputSettings &settings, int format) 
     break;
   case FORMAT_MAC_ADDRESS:
     bytesPerItem = MAC_ADDRESS_BYTE_COUNT;
+    break;
+  case FORMAT_DATE_TIME:
+    bytesPerItem = UNIFORM_DRAW_BYTES;
+    break;
+  case FORMAT_COLOR:
+    bytesPerItem = COLOR_BYTE_COUNT;
     break;
   case FORMAT_SECRET_KEY:
   case FORMAT_NONCE:
@@ -314,6 +321,12 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
     return false;
   }
   const CardDeal cardDeal = CardDealOf(settings);
+  const DateTimeRange dateTimeRange =
+      format == FORMAT_DATE_TIME ? DateTimeRangeOf(settings) : DateTimeRange{};
+  if (!dateTimeRange.error.empty()) {
+    result.errorMessage = dateTimeRange.error;
+    return false;
+  }
   const MoreRandomBytes moreRandomBytes = [&input, mode](size_t byteCount) {
     return GenerateRandomBytes(input, byteCount, mode);
   };
@@ -472,6 +485,17 @@ static bool WriteListOutput(const OutputSettings &settings, int format,
       item = DealCards(draws, cardDeal, itemBinary);
       break;
     }
+
+    case FORMAT_DATE_TIME: {
+      UniformDraws draws(itemBytes, moreRandomBytes);
+      item = GenerateDateTime(draws, dateTimeRange, settings.dateTimeStyle, itemBinary);
+      break;
+    }
+
+    case FORMAT_COLOR:
+      item = GenerateColor(itemBytes, settings.colorNotation, settings.colorUppercase,
+                           itemBinary);
+      break;
     }
 
     AppendListItem(result.output, i, quantity, item.data(), item.size(),
@@ -630,6 +654,8 @@ GenerationResult GenerateOutput(
     result.errorMessage = CardDealError(settings);
   if (result.errorMessage.empty())
     result.errorMessage = NanoIdError(settings);
+  if (result.errorMessage.empty())
+    result.errorMessage = DateTimeError(settings);
   if (!result.errorMessage.empty())
     return result;
 

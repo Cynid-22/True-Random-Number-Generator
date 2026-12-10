@@ -1,5 +1,6 @@
 #include "widgets.h"
 #include "imgui_internal.h"
+#include <algorithm>
 #include <windows.h>
 
 namespace ImStb {
@@ -9,6 +10,31 @@ namespace ImStb {
 float ComboWidthForText(float textWidth) {
   return textWidth + ImGui::GetFrameHeight() +
          ImGui::GetStyle().FramePadding.x * 2.0f;
+}
+
+static float WidestText(const char *(*nameOf)(int), int count) {
+  float widest = 0.0f;
+  for (int i = 0; i < count; i++)
+    widest = std::max(widest, ImGui::CalcTextSize(nameOf(i)).x);
+  return widest;
+}
+
+bool NamedCombo(const char *id, int &value, const char *(*nameOf)(int), int count) {
+  bool changed = false;
+  ImGui::SetNextItemWidth(ComboWidthForText(WidestText(nameOf, count)));
+  if (ImGui::BeginCombo(id, nameOf(value))) {
+    for (int i = 0; i < count; i++) {
+      const bool selected = (i == value);
+      if (ImGui::Selectable(nameOf(i), selected) && !selected) {
+        value = i;
+        changed = true;
+      }
+      if (selected)
+        ImGui::SetItemDefaultFocus();
+    }
+    ImGui::EndCombo();
+  }
+  return changed;
 }
 
 void InlineDivider() {
@@ -60,6 +86,8 @@ static constexpr unsigned char UTF8_CONTINUATION_MASK = 0xC0;
 static constexpr unsigned char UTF8_CONTINUATION_BITS = 0x80;
 
 void SetOutputFont(ImFont *font) { s_outputFont = font; }
+
+ImFont *OutputFont() { return s_outputFont; }
 
 static bool IsUtf8ContinuationByte(char byte) {
   return (static_cast<unsigned char>(byte) & UTF8_CONTINUATION_MASK) == UTF8_CONTINUATION_BITS;

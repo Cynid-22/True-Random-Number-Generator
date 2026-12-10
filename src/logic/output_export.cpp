@@ -1,6 +1,7 @@
 #include "output_export.h"
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/date_color_formats.h"
 #include "formats/dice_formats.h"
 #include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
@@ -178,6 +179,21 @@ static void AddMacAddressSettings(std::vector<OutputSetting> &settings) {
   settings.push_back(BooleanSetting("uppercase", g_state.macUppercase));
 }
 
+static void AddDateTimeSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(TextSetting("start", g_state.dateTimeStart.data()));
+  settings.push_back(TextSetting("end", g_state.dateTimeEnd.data()));
+  settings.push_back(TextSetting("timeZone", "UTC"));
+  settings.push_back(
+      TextSetting("resolution", CSPRNG::DateTimeResolutionName(g_state.dateTimeResolution)));
+  settings.push_back(TextSetting("style", CSPRNG::DateTimeStyleName(g_state.dateTimeStyle)));
+}
+
+static void AddColorSettings(std::vector<OutputSetting> &settings) {
+  settings.push_back(TextSetting("notation", CSPRNG::ColorNotationName(g_state.colorNotation)));
+  if (g_state.colorNotation == COLOR_HEX)
+    settings.push_back(BooleanSetting("uppercase", g_state.colorUppercase));
+}
+
 static void AddKeySettings(std::vector<OutputSetting> &settings) {
   const int encoding = CSPRNG::SelectedKeyEncoding(g_state);
   settings.push_back(
@@ -288,6 +304,12 @@ std::vector<OutputSetting> CaptureOutputSettings() {
     break;
   case FORMAT_MAC_ADDRESS:
     AddMacAddressSettings(settings);
+    break;
+  case FORMAT_DATE_TIME:
+    AddDateTimeSettings(settings);
+    break;
+  case FORMAT_COLOR:
+    AddColorSettings(settings);
     break;
   case FORMAT_ONE_TIME_PAD:
     AddOneTimePadSettings(settings);

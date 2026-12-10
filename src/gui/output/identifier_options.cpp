@@ -34,31 +34,6 @@ static constexpr int NANOID_DEFAULT_LENGTH = 21;
 static const uint8_t EXAMPLE_MAC_BYTES[CSPRNG::MAC_ADDRESS_BYTE_COUNT] = {0x02, 0x5E, 0x10,
                                                                           0x3A, 0xC4, 0x7F};
 
-static float WidestText(const char *(*nameOf)(int), int count) {
-  float widest = 0.0f;
-  for (int i = 0; i < count; i++)
-    widest = std::max(widest, ImGui::CalcTextSize(nameOf(i)).x);
-  return widest;
-}
-
-static bool NamedCombo(const char *id, int &value, const char *(*nameOf)(int), int count) {
-  bool changed = false;
-  ImGui::SetNextItemWidth(ComboWidthForText(WidestText(nameOf, count)));
-  if (ImGui::BeginCombo(id, nameOf(value))) {
-    for (int i = 0; i < count; i++) {
-      const bool selected = (i == value);
-      if (ImGui::Selectable(nameOf(i), selected) && !selected) {
-        value = i;
-        changed = true;
-      }
-      if (selected)
-        ImGui::SetItemDefaultFocus();
-    }
-    ImGui::EndCombo();
-  }
-  return changed;
-}
-
 static void StartCustomAlphabetFrom(const std::string &characters) {
   std::vector<char> &buffer = g_state.nanoIdCustomAlphabet;
   if (buffer.empty() || buffer[0] != '\0')

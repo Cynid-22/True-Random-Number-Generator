@@ -1,6 +1,7 @@
 #include "logic.h"
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/date_color_formats.h"
 #include "formats/dice_formats.h"
 #include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
@@ -115,6 +116,14 @@ float CalculateRequiredEntropy() {
 
         case FORMAT_DEAL_CARDS:
             bits = (float)CSPRNG::CardDealBits(CSPRNG::CardDealOf(g_state));
+            break;
+
+        case FORMAT_DATE_TIME:
+            bits = (float)CSPRNG::DateTimeBits(CSPRNG::DateTimeRangeOf(g_state));
+            break;
+
+        case FORMAT_COLOR:
+            bits = (float)CSPRNG::COLOR_RANDOM_BITS;
             break;
     }
 

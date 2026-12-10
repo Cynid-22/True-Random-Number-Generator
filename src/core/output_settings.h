@@ -25,6 +25,8 @@ struct OutputSettings {
         nanoIdCustomAlphabet.assign(AppConfig::NANOID_ALPHABET_MAX_BYTES, '\0');
         randomCharactersCustomSet.assign(AppConfig::RANDOM_CHARACTERS_CUSTOM_SET_MAX_BYTES, '\0');
         randomCharactersExcluded.assign(AppConfig::RANDOM_CHARACTERS_EXCLUDED_MAX_BYTES, '\0');
+        AssignDateTimeText(dateTimeStart, DEFAULT_DATE_TIME_START);
+        AssignDateTimeText(dateTimeEnd, DEFAULT_DATE_TIME_END);
     }
 
     OutputSettings(const OutputSettings&) = default;
@@ -42,6 +44,17 @@ struct OutputSettings {
         Crypto::SecureClearVector(nanoIdCustomAlphabet);
         Crypto::SecureClearVector(randomCharactersCustomSet);
         Crypto::SecureClearVector(randomCharactersExcluded);
+        Crypto::SecureClearVector(dateTimeStart);
+        Crypto::SecureClearVector(dateTimeEnd);
+    }
+
+    static constexpr char DEFAULT_DATE_TIME_START[] = "2000-01-01";
+    static constexpr char DEFAULT_DATE_TIME_END[] = "2099-12-31";
+
+    static void AssignDateTimeText(std::vector<char>& buffer, const char* text) {
+        buffer.assign(AppConfig::DATE_TIME_TEXT_MAX_BYTES, '\0');
+        for (size_t i = 0; text[i] != '\0' && i + 1 < buffer.size(); i++)
+            buffer[i] = text[i];
     }
 
     int outputFormat = FORMAT_DECIMAL;
@@ -90,6 +103,14 @@ struct OutputSettings {
 
     int macSeparator = MAC_SEPARATOR_COLON;
     bool macUppercase = false;
+
+    std::vector<char> dateTimeStart;
+    std::vector<char> dateTimeEnd;
+    int dateTimeResolution = DATE_TIME_SECOND;
+    int dateTimeStyle = DATE_TIME_STYLE_ISO;
+
+    int colorNotation = COLOR_HEX;
+    bool colorUppercase = false;
 
     std::array<int, KEY_KIND_COUNT> keyAlgorithm{};
     std::array<int, KEY_KIND_COUNT> keyEncoding = {KEY_ENCODING_HEX, KEY_ENCODING_HEX, KEY_ENCODING_PEM};

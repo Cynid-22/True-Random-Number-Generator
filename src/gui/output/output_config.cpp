@@ -102,6 +102,10 @@ static bool RenderSelectedFormatOptions() {
     return RenderCoinOptions();
   case FORMAT_DEAL_CARDS:
     return RenderCardOptions();
+  case FORMAT_DATE_TIME:
+    return RenderDateTimeOptions();
+  case FORMAT_COLOR:
+    return RenderColorOptions();
   case FORMAT_ONE_TIME_PAD:
     RenderOneTimePadOptions();
     return false;

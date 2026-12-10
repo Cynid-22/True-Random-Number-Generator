@@ -53,6 +53,11 @@ static const OutputType GAME_TYPES[] = {
     {"Deal Cards", FORMAT_DEAL_CARDS, -1},
 };
 
+static const OutputType DATE_COLOR_TYPES[] = {
+    {"Date & Time", FORMAT_DATE_TIME, -1},
+    {"Color", FORMAT_COLOR, -1},
+};
+
 static const OutputCategory OUTPUT_CATEGORIES[] = {
     {"Numbers", NUMBER_TYPES, IM_ARRAYSIZE(NUMBER_TYPES)},
     {"Raw Data", RAW_DATA_TYPES, IM_ARRAYSIZE(RAW_DATA_TYPES)},
@@ -60,6 +65,7 @@ static const OutputCategory OUTPUT_CATEGORIES[] = {
     {"Identifiers", IDENTIFIER_TYPES, IM_ARRAYSIZE(IDENTIFIER_TYPES)},
     {"Lists", LIST_TYPES, IM_ARRAYSIZE(LIST_TYPES)},
     {"Dice, Coins & Cards", GAME_TYPES, IM_ARRAYSIZE(GAME_TYPES)},
+    {"Dates & Colors", DATE_COLOR_TYPES, IM_ARRAYSIZE(DATE_COLOR_TYPES)},
     {"Encryption", ENCRYPTION_TYPES, IM_ARRAYSIZE(ENCRYPTION_TYPES)},
 };
 static constexpr int OUTPUT_CATEGORY_COUNT = IM_ARRAYSIZE(OUTPUT_CATEGORIES);

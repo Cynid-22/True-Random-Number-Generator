@@ -170,6 +170,12 @@ void ResetOutputSettingsInAppState() {
     g_state.ulidOrdering = ULID_MONOTONIC_RANDOM;
     g_state.ulidIncrementBits = 32;
     g_state.macSeparator = MAC_SEPARATOR_COLON;
+    SetBuffer(g_state.dateTimeStart, "2000-01-01");
+    SetBuffer(g_state.dateTimeEnd, "2099-12-31");
+    g_state.dateTimeResolution = DATE_TIME_SECOND;
+    g_state.dateTimeStyle = DATE_TIME_STYLE_ISO;
+    g_state.colorNotation = COLOR_HEX;
+    g_state.colorUppercase = false;
 }
 
 const OutputSetting* FindSetting(const std::vector<OutputSetting>& settings, const char* name) {

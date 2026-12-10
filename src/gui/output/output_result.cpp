@@ -1,11 +1,13 @@
 #include "../../core/app_state.h"
 #include "../../logic/formats/card_formats.h"
 #include "../../logic/formats/character_minimums.h"
+#include "../../logic/formats/date_color_formats.h"
 #include "../../logic/formats/dice_formats.h"
 #include "../../logic/formats/identifier_formats.h"
 #include "../../logic/formats/one_time_pad_format.h"
 #include "../../logic/list_input.h"
 #include "../../logic/logic.h"
+#include "../../logic/output_items.h"
 #include "../../logic/word_lists.h"
 #include "../../platform/unicode_path.h"
 #include "../gui.h"
@@ -15,11 +17,18 @@
 #include "qr_code_view.h"
 #include "imgui.h"
 #include <algorithm>
+#include <cstring>
 #include <string>
+#include <vector>
 
 static const int OUTPUT_BOX_MIN_LINES = 6;
 static const float RESULT_BUTTON_MIN_WIDTH = 80.0f;
 static const char QR_CODE_BUTTON_LABEL[] = "QR Code";
+static constexpr float SWATCH_WIDTH_IN_LINES = 3.0f;
+static constexpr float SWATCH_EXTRA_HEIGHT_IN_LINES = 0.35f;
+static constexpr float SWATCH_ROW_GAP_IN_LINES = 0.5f;
+static constexpr float SWATCH_TEXT_GAP_IN_LINES = 1.0f;
+static constexpr ImVec4 SWATCH_BORDER(0.45f, 0.45f, 0.45f, 1.0f);
 
 static void RenderGeneratedOutputMode() {
   const std::string &mode = g_state.generatedOutputDetails.securityMode;
@@ -65,6 +74,74 @@ static void RenderOutputHeader() {
   }
 }
 
+static const std::vector<ItemSpan> &ColorLinesOf(const char *text, size_t length) {
+  static std::vector<ItemSpan> s_lines;
+  static uint64_t s_revision = 0;
+  static const char *s_text = nullptr;
+  static size_t s_length = 0;
+  if (s_revision == g_state.generatedOutputRevision && s_text == text && s_length == length)
+    return s_lines;
+  s_lines.clear();
+  size_t lineStart = 0;
+  while (lineStart < length) {
+    const char *lineEnd =
+        static_cast<const char *>(memchr(text + lineStart, '\n', length - lineStart));
+    const size_t lineLength =
+        lineEnd ? static_cast<size_t>(lineEnd - (text + lineStart)) : length - lineStart;
+    if (lineLength > 0)
+      s_lines.push_back({lineStart, lineLength});
+    lineStart += lineLength + 1;
+  }
+  s_revision = g_state.generatedOutputRevision;
+  s_text = text;
+  s_length = length;
+  return s_lines;
+}
+
+static bool RenderColorOutputWithSwatches(const char *text, size_t length) {
+  if (g_state.generatedOutputDetails.format != FORMAT_COLOR)
+    return false;
+  const std::vector<ItemSpan> &lines = ColorLinesOf(text, length);
+  const std::vector<uint8_t> &colorBytes = g_state.generatedBinaryOutput;
+  if (lines.empty() || colorBytes.size() != lines.size() * CSPRNG::COLOR_BYTE_COUNT)
+    return false;
+
+  ImGui::PushFont(OutputFont(), 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+  const float lineHeight = ImGui::GetTextLineHeight();
+  const ImVec2 swatchSize(lineHeight * SWATCH_WIDTH_IN_LINES,
+                          lineHeight * (1.0f + SWATCH_EXTRA_HEIGHT_IN_LINES));
+  const float rowHeight = swatchSize.y + lineHeight * SWATCH_ROW_GAP_IN_LINES;
+  const float textOffsetX = swatchSize.x + lineHeight * SWATCH_TEXT_GAP_IN_LINES;
+  const float textOffsetY = (swatchSize.y - lineHeight) * 0.5f;
+  const ImU32 textColor = ImGui::GetColorU32(ImGuiCol_Text);
+  const ImU32 borderColor = ImGui::GetColorU32(SWATCH_BORDER);
+  ImDrawList *drawList = ImGui::GetWindowDrawList();
+
+  ImGuiListClipper clipper;
+  clipper.Begin(static_cast<int>(lines.size()), rowHeight);
+  while (clipper.Step()) {
+    for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
+      const size_t index = static_cast<size_t>(row);
+      const uint8_t *rgb = colorBytes.data() + index * CSPRNG::COLOR_BYTE_COUNT;
+      const ImVec2 rowStart = ImGui::GetCursorScreenPos();
+      const ImVec2 swatchEnd(rowStart.x + swatchSize.x, rowStart.y + swatchSize.y);
+      drawList->AddRectFilled(rowStart, swatchEnd, IM_COL32(rgb[0], rgb[1], rgb[2], 255));
+      drawList->AddRect(rowStart, swatchEnd, borderColor);
+      const char *lineText = text + lines[index].offset;
+      drawList->AddText(ImVec2(rowStart.x + textOffsetX, rowStart.y + textOffsetY), textColor,
+                        lineText, lineText + lines[index].length);
+      ImGui::Dummy(ImVec2(textOffsetX + ImGui::CalcTextSize(lineText,
+                                                            lineText + lines[index].length).x,
+                          rowHeight));
+    }
+  }
+  clipper.End();
+  ImGui::PopStyleVar();
+  ImGui::PopFont();
+  return true;
+}
+
 static void RenderOutputText() {
   ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.10f, 0.10f, 1.00f));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
@@ -79,8 +156,9 @@ static void RenderOutputText() {
       size_t length = g_state.generatedOutput.size();
       if (g_state.generatedOutput.back() == '\0')
         length--;
-      RenderTruncatableText(g_state.generatedOutput.data(), length,
-                            g_state.truncateOutputView);
+      if (!RenderColorOutputWithSwatches(g_state.generatedOutput.data(), length))
+        RenderTruncatableText(g_state.generatedOutput.data(), length,
+                              g_state.truncateOutputView);
     }
   }
   ImGui::EndChild();
@@ -175,6 +253,9 @@ static std::string FindErrorPreventingGeneration(bool canUseTruePath) {
 
   if (g_state.outputFormat == FORMAT_NANOID)
     return CSPRNG::NanoIdError(g_state);
+
+  if (g_state.outputFormat == FORMAT_DATE_TIME)
+    return CSPRNG::DateTimeError(g_state);
 
   if (g_state.outputFormat != FORMAT_ONE_TIME_PAD)
     return "";

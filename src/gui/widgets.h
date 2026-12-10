@@ -20,6 +20,8 @@ inline constexpr ImVec4 StopButtonHovered(0.70f, 0.25f, 0.25f, 1.00f);
 
 float ComboWidthForText(float textWidth);
 
+bool NamedCombo(const char *id, int &value, const char *(*nameOf)(int), int count);
+
 void InlineDivider();
 
 void HighlightedStat(const std::string &value, const char *label);
@@ -33,6 +35,8 @@ const char *CurrentSpinnerFrame();
 std::string WithThousandsSeparators(uint64_t value);
 
 void SetOutputFont(ImFont *font);
+
+ImFont *OutputFont();
 
 void RenderTruncatableText(const char *text, size_t length,
                            bool truncateLongText);

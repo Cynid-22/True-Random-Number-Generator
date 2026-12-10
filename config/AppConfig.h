@@ -56,6 +56,8 @@ namespace AppConfig {
     constexpr int COIN_MIN_FLIPS = 1;
     constexpr int COIN_MAX_FLIPS = 100000;
 
+    constexpr size_t DATE_TIME_TEXT_MAX_BYTES = 32;
+
     constexpr int CARD_MIN_DECKS = 1;
     constexpr int CARD_MAX_DECKS = 8;
 

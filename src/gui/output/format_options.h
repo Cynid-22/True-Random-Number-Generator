@@ -25,6 +25,8 @@ bool RenderKeyOptions();
 bool RenderDiceOptions();
 bool RenderCoinOptions();
 bool RenderCardOptions();
+bool RenderDateTimeOptions();
+bool RenderColorOptions();
 void RenderOneTimePadOptions();
 void RenderListPickOptions();
 void RenderListShuffleOptions();

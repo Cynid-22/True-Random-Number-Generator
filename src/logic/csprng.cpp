@@ -3,6 +3,7 @@
 #include "formats/cancellation.h"
 #include "formats/card_formats.h"
 #include "formats/character_minimums.h"
+#include "formats/date_color_formats.h"
 #include "formats/dice_formats.h"
 #include "formats/identifier_formats.h"
 #include "formats/key_formats.h"
@@ -139,6 +140,15 @@ std::string BuildGenerationInfo(const OutputSettings &settings, size_t byteCount
   }
   case FORMAT_MAC_ADDRESS:
     info << "S:" << settings.macSeparator << "C:" << settings.macUppercase;
+    break;
+  case FORMAT_DATE_TIME: {
+    const DateTimeRange range = DateTimeRangeOf(settings);
+    info << "F:" << range.firstStep << "N:" << range.stepCount << "R:" << range.resolution
+         << "S:" << settings.dateTimeStyle;
+    break;
+  }
+  case FORMAT_COLOR:
+    info << "N:" << settings.colorNotation << "C:" << settings.colorUppercase;
     break;
   }
   if (settings.outputFormat != FORMAT_ONE_TIME_PAD)

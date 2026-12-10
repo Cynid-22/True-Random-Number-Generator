@@ -19,7 +19,9 @@ enum OutputFormatId : int {
     FORMAT_DEAL_CARDS = 16,
     FORMAT_NANOID = 17,
     FORMAT_ULID = 18,
-    FORMAT_MAC_ADDRESS = 19
+    FORMAT_MAC_ADDRESS = 19,
+    FORMAT_DATE_TIME = 20,
+    FORMAT_COLOR = 21
 };
 
 inline bool IsListFormat(int format) {
@@ -97,6 +99,28 @@ enum MacSeparator : int {
     MAC_SEPARATOR_DOT = 2,
     MAC_SEPARATOR_NONE = 3,
     MAC_SEPARATOR_COUNT = 4
+};
+
+enum DateTimeResolution : int {
+    DATE_TIME_DAY = 0,
+    DATE_TIME_MINUTE = 1,
+    DATE_TIME_SECOND = 2,
+    DATE_TIME_MILLISECOND = 3,
+    DATE_TIME_RESOLUTION_COUNT = 4
+};
+
+enum DateTimeStyle : int {
+    DATE_TIME_STYLE_ISO = 0,
+    DATE_TIME_STYLE_SPACED = 1,
+    DATE_TIME_STYLE_UNIX = 2,
+    DATE_TIME_STYLE_COUNT = 3
+};
+
+enum ColorNotation : int {
+    COLOR_HEX = 0,
+    COLOR_RGB = 1,
+    COLOR_HSL = 2,
+    COLOR_NOTATION_COUNT = 3
 };
 
 enum CharacterCategory : int {

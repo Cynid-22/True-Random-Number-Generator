@@ -3,6 +3,7 @@
 #include "../src/core/output_format.h"
 #include "../src/logic/formats/card_formats.h"
 #include "../src/logic/formats/character_minimums.h"
+#include "../src/logic/formats/date_color_formats.h"
 #include "../src/logic/formats/dice_formats.h"
 #include "../src/logic/formats/identifier_formats.h"
 #include "../src/logic/formats/list_formats.h"
@@ -775,4 +776,79 @@ TEST(MacAddressFreeBitsAreFair) {
             unfairBits++;
     }
     CHECK_EQ(unfairBits, size_t(0));
+}
+
+namespace {
+
+CSPRNG::DateTimeRange DateRangeOf(const char* start, const char* end, int resolution) {
+    OutputSettings settings;
+    std::fill(settings.dateTimeStart.begin(), settings.dateTimeStart.end(), '\0');
+    std::fill(settings.dateTimeEnd.begin(), settings.dateTimeEnd.end(), '\0');
+    std::copy(start, start + strlen(start), settings.dateTimeStart.begin());
+    std::copy(end, end + strlen(end), settings.dateTimeEnd.begin());
+    settings.dateTimeResolution = resolution;
+    return CSPRNG::DateTimeRangeOf(settings);
+}
+
+std::vector<size_t> DateOffsetCounts(const CSPRNG::DateTimeRange& range, size_t draws,
+                                     uint64_t seed) {
+    ByteSource bytes(seed);
+    const std::vector<uint8_t> noBytesYet;
+    CSPRNG::UniformDraws uniformDraws(noBytesYet,
+                                      [&bytes](size_t byteCount) { return bytes.Take(byteCount); });
+    std::vector<size_t> counts(static_cast<size_t>(range.stepCount), 0);
+    std::vector<uint8_t> binaryValue;
+    for (size_t i = 0; i < draws; i++) {
+        CSPRNG::GenerateDateTime(uniformDraws, range, DATE_TIME_STYLE_ISO, binaryValue);
+        uint64_t offset = 0;
+        for (size_t b = 0; b < binaryValue.size(); b++)
+            offset |= static_cast<uint64_t>(binaryValue[b]) << (8 * b);
+        if (offset < counts.size())
+            counts[offset]++;
+    }
+    return counts;
+}
+
+}
+
+TEST(DateTimeDaysAreUniformAcrossALeapDay) {
+    const CSPRNG::DateTimeRange range = DateRangeOf("2024-02-20", "2024-03-05", DATE_TIME_DAY);
+    CHECK_EQ(range.stepCount, uint64_t(15));
+    const uint64_t LEAP_DAY_OFFSET = 9;
+    CHECK_EQ(CSPRNG::FormatDateTime((range.firstStep + LEAP_DAY_OFFSET) *
+                                        CSPRNG::MILLISECONDS_PER_DAY,
+                                    DATE_TIME_DAY, DATE_TIME_STYLE_ISO),
+             std::string("2024-02-29"));
+    const size_t DRAWS = 60000;
+    const std::vector<size_t> counts = DateOffsetCounts(range, DRAWS, 221);
+    CHECK_EQ(std::accumulate(counts.begin(), counts.end(), size_t(0)), DRAWS);
+    CHECK(LooksUniform(counts));
+}
+
+TEST(DateTimeMillisecondsAreUniform) {
+    const CSPRNG::DateTimeRange range = DateRangeOf(
+        "2024-01-01 00:00:00.000", "2024-01-01 00:00:01.000", DATE_TIME_MILLISECOND);
+    CHECK_EQ(range.stepCount, uint64_t(1001));
+    const size_t DRAWS = 200000;
+    const std::vector<size_t> counts = DateOffsetCounts(range, DRAWS, 222);
+    CHECK_EQ(std::accumulate(counts.begin(), counts.end(), size_t(0)), DRAWS);
+    CHECK(LooksUniform(counts));
+}
+
+TEST(ColorChannelsAreUniform) {
+    const size_t COLORS = 60000;
+    const size_t CHANNEL_VALUES = 256;
+    ByteSource bytes(223);
+    std::vector<std::vector<size_t>> counts(CSPRNG::COLOR_BYTE_COUNT,
+                                            std::vector<size_t>(CHANNEL_VALUES, 0));
+    std::vector<uint8_t> binaryValue;
+    for (size_t i = 0; i < COLORS; i++) {
+        CSPRNG::GenerateColor(bytes.Take(CSPRNG::COLOR_BYTE_COUNT), COLOR_HSL, false, binaryValue);
+        for (size_t channel = 0;
+             channel < CSPRNG::COLOR_BYTE_COUNT && binaryValue.size() == CSPRNG::COLOR_BYTE_COUNT;
+             channel++)
+            counts[channel][binaryValue[channel]]++;
+    }
+    for (const std::vector<size_t>& channelCounts : counts)
+        CHECK(LooksUniform(channelCounts));
 }
